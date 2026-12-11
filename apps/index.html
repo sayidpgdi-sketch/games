@@ -1,0 +1,3264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>NOVA DASH 3D — Endless Space Runner</title>
+  <style>
+    :root {
+      --cyan: #38f2ff;
+      --blue: #2f7bff;
+      --violet: #9d4edd;
+      --magenta: #ff3d9a;
+      --amber: #ffb703;
+      --glass: rgba(8, 14, 34, 0.56);
+      --glass-border: rgba(92, 225, 255, 0.24);
+      --text-main: #f2f8ff;
+      --text-muted: rgba(196, 224, 255, 0.72);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #02040d;
+      color: var(--text-main);
+      font-family: 'Segoe UI', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      overscroll-behavior: none;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      z-index: 1;
+    }
+
+    /* Subtle edge vignette & speed border glow */
+    #vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background: radial-gradient(circle at 50% 52%, transparent 56%, rgba(2, 5, 16, 0.58) 100%);
+      transition: box-shadow 0.25s ease;
+    }
+
+    #flash-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+      opacity: 0;
+      background: radial-gradient(circle at 50% 60%, rgba(255, 140, 66, 0.75), rgba(56, 242, 255, 0.35), transparent 75%);
+      transition: opacity 0.08s linear;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      top: max(76px, calc(env(safe-area-inset-top) + 68px));
+      left: 0;
+      right: 0;
+      z-index: 25;
+      padding: 8px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    #server-status-card {
+      position: fixed;
+      top: max(8px, env(safe-area-inset-top));
+      left: 50%;
+      z-index: 26;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      width: min(460px, calc(100vw - 24px));
+      padding: 9px 15px;
+      transform: translateX(-50%);
+      border: 1px solid rgba(255, 91, 112, 0.76);
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(91, 20, 38, 0.96), rgba(35, 9, 23, 0.96));
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38), 0 0 22px rgba(255, 55, 82, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      pointer-events: none;
+    }
+
+    .server-status-icon {
+      display: grid;
+      flex: 0 0 30px;
+      width: 30px;
+      height: 30px;
+      place-items: center;
+      border: 1px solid rgba(255, 159, 171, 0.64);
+      border-radius: 50%;
+      background: rgba(255, 80, 101, 0.2);
+      color: #ffd9de;
+      font-size: 18px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .server-status-copy {
+      display: flex;
+      min-width: 0;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .server-status-label {
+      color: #ff9aa8;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      line-height: 1.2;
+      text-transform: uppercase;
+    }
+
+    .server-status-title {
+      color: #fff4f5;
+      font-size: 14px;
+      font-weight: 850;
+      line-height: 1.2;
+    }
+
+    .server-status-note {
+      color: rgba(255, 221, 226, 0.78);
+      font-size: 11px;
+      line-height: 1.25;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .hud-card {
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 8px 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .stat {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .stat-value {
+      font-size: 20px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.03em;
+      color: #ffffff;
+      text-shadow: 0 0 14px rgba(56, 242, 255, 0.35);
+    }
+
+    .stat-value.accent-cyan {
+      color: var(--cyan);
+    }
+
+    .stat-value.accent-amber {
+      color: #ffd166;
+      text-shadow: 0 0 12px rgba(255, 183, 3, 0.35);
+    }
+
+    .stat-divider {
+      width: 1px;
+      height: 26px;
+      background: rgba(140, 220, 255, 0.18);
+    }
+
+    #multiplier-pill {
+      background: linear-gradient(135deg, rgba(56, 242, 255, 0.22), rgba(157, 78, 221, 0.32));
+      border: 1px solid rgba(56, 242, 255, 0.55);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+      text-shadow: 0 0 10px rgba(56, 242, 255, 0.7);
+      opacity: 0;
+      transform: scale(0.85);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #multiplier-pill.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .energy-icon {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      background: linear-gradient(135deg, #b8ffff, #00e5ff);
+      transform: rotate(45deg);
+      box-shadow: 0 0 10px #38f2ff;
+      margin-right: 6px;
+      border-radius: 2px;
+      vertical-align: middle;
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--text-main);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: transform 0.14s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .icon-btn:hover {
+      border-color: rgba(56, 242, 255, 0.65);
+      background: rgba(18, 34, 72, 0.75);
+      box-shadow: 0 0 18px rgba(56, 242, 255, 0.25);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .icon-btn svg {
+      width: 19px;
+      height: 19px;
+      fill: currentColor;
+    }
+
+    .icon-btn.muted {
+      color: rgba(255, 120, 140, 0.9);
+      border-color: rgba(255, 100, 130, 0.35);
+    }
+
+    /* Dynamic Alert Toast (Storm / Multiplier / Near Miss) */
+    #event-banner {
+      position: fixed;
+      top: 150px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 9;
+      pointer-events: none;
+      padding: 7px 18px;
+      border-radius: 999px;
+      background: rgba(12, 18, 42, 0.72);
+      border: 1px solid rgba(255, 183, 3, 0.55);
+      backdrop-filter: blur(10px);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #ffd166;
+      text-shadow: 0 0 12px rgba(255, 183, 3, 0.5);
+      opacity: 0;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      white-space: nowrap;
+    }
+
+    #event-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #event-banner.storm {
+      border-color: rgba(255, 77, 109, 0.7);
+      color: #ff758f;
+      box-shadow: 0 0 24px rgba(255, 61, 109, 0.28);
+    }
+
+    #event-banner.cyan {
+      border-color: rgba(56, 242, 255, 0.65);
+      color: #7df9ff;
+      box-shadow: 0 0 20px rgba(56, 242, 255, 0.25);
+    }
+
+    /* Floating Overlays (Start, Pause, Game Over) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.32s ease;
+    }
+
+    .overlay.visible {
+      pointer-events: auto;
+      opacity: 1;
+    }
+
+    .overlay-backdrop {
+      background: radial-gradient(circle at center, rgba(4, 9, 24, 0.35) 0%, rgba(2, 4, 13, 0.72) 100%);
+    }
+
+    .panel {
+      width: min(440px, 100%);
+      background: linear-gradient(165deg, rgba(12, 22, 52, 0.76), rgba(6, 10, 26, 0.86));
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(82, 225, 255, 0.32);
+      border-radius: 24px;
+      padding: 28px 26px;
+      text-align: center;
+      box-shadow:
+        0 24px 64px rgba(0, 0, 0, 0.65),
+        0 0 42px rgba(47, 123, 255, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      transform: translateY(14px) scale(0.97);
+      transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .overlay.visible .panel {
+      transform: translateY(0) scale(1);
+    }
+
+    .start-floating {
+      width: min(480px, 100%);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 18vh;
+      transform: translateY(10px);
+      transition: transform 0.35s ease;
+    }
+
+    .overlay.visible .start-floating {
+      transform: translateY(0);
+    }
+
+    .game-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(14, 28, 64, 0.62);
+      border: 1px solid rgba(56, 242, 255, 0.38);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      backdrop-filter: blur(8px);
+    }
+
+    .title-main {
+      font-size: clamp(34px, 7vw, 54px);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      line-height: 1.02;
+      text-transform: uppercase;
+      background: linear-gradient(180deg, #ffffff 15%, #9deeff 65%, #38a8ff 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 0 24px rgba(56, 242, 255, 0.42));
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: rgba(215, 234, 255, 0.82);
+      max-width: 360px;
+      line-height: 1.45;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+    }
+
+    .primary-btn {
+      margin-top: 6px;
+      border: none;
+      cursor: pointer;
+      padding: 15px 38px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #031124;
+      background: linear-gradient(135deg, #6ef7ff 0%, #26c6ff 50%, #4d7cff 100%);
+      box-shadow:
+        0 10px 30px rgba(38, 198, 255, 0.45),
+        0 0 0 1px rgba(255, 255, 255, 0.35) inset;
+      transition: transform 0.16s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow:
+        0 14px 38px rgba(56, 242, 255, 0.62),
+        0 0 0 1px rgba(255, 255, 255, 0.5) inset;
+      filter: brightness(1.06);
+    }
+
+    .primary-btn:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .secondary-btn {
+      border: 1px solid rgba(140, 210, 255, 0.32);
+      background: rgba(20, 35, 74, 0.55);
+      color: var(--text-main);
+      cursor: pointer;
+      padding: 13px 26px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .secondary-btn:hover {
+      background: rgba(34, 58, 114, 0.72);
+      border-color: rgba(56, 242, 255, 0.55);
+    }
+
+    .controls-hint {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 6px;
+      font-size: 12px;
+      color: rgba(196, 224, 255, 0.78);
+    }
+
+    .hint-chip {
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(8, 16, 40, 0.6);
+      border: 1px solid rgba(120, 210, 255, 0.2);
+      backdrop-filter: blur(8px);
+    }
+
+    .panel h2 {
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .gameover-title {
+      background: linear-gradient(180deg, #ffffff 10%, #ff8fa3 95%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .new-record {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(255, 183, 3, 0.18);
+      border: 1px solid rgba(255, 209, 102, 0.6);
+      color: #ffd166;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 18px 0 22px;
+    }
+
+    .result-box {
+      background: rgba(8, 16, 40, 0.64);
+      border: 1px solid rgba(92, 225, 255, 0.18);
+      border-radius: 14px;
+      padding: 12px 10px;
+    }
+
+    .result-box .stat-value {
+      font-size: 22px;
+    }
+
+    .btn-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Mobile / compact screen refinements */
+    @media (max-width: 680px) {
+      #hud {
+        top: max(76px, calc(env(safe-area-inset-top) + 68px));
+        padding: 8px 8px 8px;
+        gap: 5px;
+        flex-wrap: wrap;
+      }
+
+      .hud-group {
+        gap: 5px;
+      }
+
+      .hud-card {
+        padding: 5px 8px;
+        gap: 8px;
+        border-radius: 11px;
+      }
+
+      .stat-label {
+        font-size: 8px;
+        letter-spacing: 0.08em;
+      }
+
+      .stat-value {
+        font-size: 14px;
+      }
+
+      .stat-divider {
+        height: 18px;
+      }
+
+      .energy-icon {
+        width: 9px;
+        height: 9px;
+        margin-right: 4px;
+      }
+
+      .hud-actions {
+        gap: 5px;
+      }
+
+      .icon-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+      }
+
+      .icon-btn svg {
+        width: 15px;
+        height: 15px;
+      }
+
+      #multiplier-pill {
+        padding: 3px 7px;
+        font-size: 10px;
+      }
+
+      #event-banner {
+        top: 222px;
+        font-size: 10px;
+        padding: 5px 13px;
+      }
+
+      .start-floating {
+        margin-bottom: 14vh;
+      }
+    }
+
+    @media (max-height: 500px) and (orientation: landscape) {
+      .start-floating {
+        margin-bottom: 4vh;
+        gap: 8px;
+      }
+      .title-main {
+        font-size: 32px;
+      }
+      .panel {
+        padding: 18px 20px;
+      }
+      .results-grid {
+        margin: 10px 0 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="vignette"></div>
+  <div id="flash-overlay"></div>
+
+  <aside id="server-status-card" role="status" aria-live="polite">
+    <span class="server-status-icon" aria-hidden="true">!</span>
+    <span class="server-status-copy">
+      <span class="server-status-label">Service notice</span>
+      <strong class="server-status-title">Account server rental expired</strong>
+      <span class="server-status-note">Temporary server maintenance is in progress.</span>
+    </span>
+  </aside>
+
+  <!-- Minimal Translucent HUD -->
+  <header id="hud">
+    <div class="hud-group">
+      <div class="hud-card">
+        <div class="stat">
+          <span class="stat-label">Score</span>
+          <span class="stat-value" id="hud-score">0</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat">
+          <span class="stat-label">Best</span>
+          <span class="stat-value accent-amber" id="hud-best">0</span>
+        </div>
+      </div>
+      <div id="multiplier-pill">x1</div>
+    </div>
+
+    <div class="hud-group">
+      <div class="hud-card">
+        <div class="stat">
+          <span class="stat-label">Speed</span>
+          <span class="stat-value accent-cyan" id="hud-speed">1.0x</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat">
+          <span class="stat-label">Energy</span>
+          <span class="stat-value"><span class="energy-icon"></span><span id="hud-energy">0</span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-actions" id="hud-actions">
+      <button class="icon-btn" id="btn-sound" title="Toggle Sound (M)" aria-label="Toggle Sound">
+        <svg id="icon-sound-on" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+        <svg id="icon-sound-off" viewBox="0 0 24 24" style="display:none"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-pause" title="Pause / Resume (P)" aria-label="Pause or Resume">
+        <svg id="icon-pause" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        <svg id="icon-play" viewBox="0 0 24 24" style="display:none"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-restart" title="Restart (R)" aria-label="Restart Game">
+        <svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="event-banner"></div>
+
+  <!-- Start Overlay (transparent over live 3D space flight) -->
+  <section class="overlay visible" id="overlay-start">
+    <div class="start-floating">
+      <div class="game-badge">Deep Space Arcade</div>
+      <h1 class="title-main">Nova Dash</h1>
+      <p class="subtitle">Pilot NOVA-7 through warp-speed asteroid fields, rogue planets, and plasma gates.</p>
+      <button class="primary-btn" id="btn-launch">Launch Mission</button>
+      <div class="controls-hint">
+        <span class="hint-chip">Touch &amp; Drag Left / Right</span>
+        <span class="hint-chip">A / D or &larr; / &rarr; Keys</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pause Overlay -->
+  <section class="overlay overlay-backdrop" id="overlay-pause">
+    <div class="panel">
+      <h2>Flight Paused</h2>
+      <p class="subtitle" style="margin: 0 auto 20px;">Thrusters on standby. Ready to resume warp flight.</p>
+      <div class="btn-row">
+        <button class="primary-btn" id="btn-resume">Resume</button>
+        <button class="secondary-btn" id="btn-pause-restart">Restart</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Game Over Overlay -->
+  <section class="overlay overlay-backdrop" id="overlay-gameover">
+    <div class="panel">
+      <h2 class="gameover-title">Hull Impact</h2>
+      <div id="new-record-badge" class="new-record" style="display:none;">New Best Score!</div>
+      <div class="results-grid">
+        <div class="result-box">
+          <div class="stat-label">Final Score</div>
+          <div class="stat-value" id="go-score">0</div>
+        </div>
+        <div class="result-box">
+          <div class="stat-label">Best Score</div>
+          <div class="stat-value accent-amber" id="go-best">0</div>
+        </div>
+        <div class="result-box">
+          <div class="stat-label">Energy Collected</div>
+          <div class="stat-value accent-cyan" id="go-energy">0</div>
+        </div>
+        <div class="result-box">
+          <div class="stat-label">Peak Speed</div>
+          <div class="stat-value" id="go-speed">1.0x</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="primary-btn" id="btn-gameover-restart">Restart Flight</button>
+      </div>
+    </div>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      if (typeof THREE === 'undefined') {
+        document.body.innerHTML = '<div style="color:#fff;padding:40px;font-family:sans-serif;text-align:center;">Unable to load Three.js 3D engine. Please check your internet connection and reload.</div>';
+        return;
+      }
+
+      // =========================================================================
+      // 1. CONSTANTS & GAME STATE
+      // =========================================================================
+      const STORAGE_KEY_BEST = 'nova_dash_3d_best_v1';
+      const STORAGE_KEY_MUTE = 'nova_dash_3d_mute_v1';
+
+      const LANE_HALF_WIDTH = 9.2;
+      const ROBOT_Y_BASE = 1.05;
+      const ROBOT_Z = 0;
+      const ROBOT_HIT_RADIUS = 0.66;
+      const SPAWN_Z = -235;
+      const DESPAWN_Z = 24;
+
+      const BASE_SPEED = 42;
+      const MAX_SPEED = 128;
+
+      const STATE = {
+        MENU: 'menu',
+        PLAYING: 'playing',
+        PAUSED: 'paused',
+        CRASHING: 'crashing',
+        GAMEOVER: 'gameover'
+      };
+
+      const game = {
+        state: STATE.MENU,
+        score: 0,
+        bestScore: Number(localStorage.getItem(STORAGE_KEY_BEST) || 0),
+        energy: 0,
+        multiplier: 1,
+        multiplierTimer: 0,
+        survivalStreak: 0,
+        speed: BASE_SPEED,
+        peakSpeedRatio: 1.0,
+        elapsed: 0,
+        runTime: 0,
+        crashTimer: 0,
+        shakeIntensity: 0,
+        stormActive: false,
+        stormTimer: 26, // seconds until first asteroid storm
+        stormDuration: 0,
+        spawnCooldown: 0,
+        waveCounter: 0
+      };
+
+      // =========================================================================
+      // 2. DOM REFERENCES
+      // =========================================================================
+      const canvas = document.getElementById('game-canvas');
+      const vignetteEl = document.getElementById('vignette');
+      const flashEl = document.getElementById('flash-overlay');
+      const bannerEl = document.getElementById('event-banner');
+
+      const hudScoreEl = document.getElementById('hud-score');
+      const hudBestEl = document.getElementById('hud-best');
+      const hudSpeedEl = document.getElementById('hud-speed');
+      const hudEnergyEl = document.getElementById('hud-energy');
+      const multPillEl = document.getElementById('multiplier-pill');
+
+      const overlayStart = document.getElementById('overlay-start');
+      const overlayPause = document.getElementById('overlay-pause');
+      const overlayGameOver = document.getElementById('overlay-gameover');
+
+      const goScoreEl = document.getElementById('go-score');
+      const goBestEl = document.getElementById('go-best');
+      const goEnergyEl = document.getElementById('go-energy');
+      const goSpeedEl = document.getElementById('go-speed');
+      const newRecordBadge = document.getElementById('new-record-badge');
+
+      const btnLaunch = document.getElementById('btn-launch');
+      const btnSound = document.getElementById('btn-sound');
+      const btnPause = document.getElementById('btn-pause');
+      const btnRestart = document.getElementById('btn-restart');
+      const btnResume = document.getElementById('btn-resume');
+      const btnPauseRestart = document.getElementById('btn-pause-restart');
+      const btnGameOverRestart = document.getElementById('btn-gameover-restart');
+
+      const iconSoundOn = document.getElementById('icon-sound-on');
+      const iconSoundOff = document.getElementById('icon-sound-off');
+      const iconPause = document.getElementById('icon-pause');
+      const iconPlay = document.getElementById('icon-play');
+
+      hudBestEl.textContent = Math.floor(game.bestScore).toLocaleString();
+
+      let bannerTimeout = null;
+      function showBanner(text, variant = 'cyan', duration = 2400) {
+        bannerEl.textContent = text;
+        bannerEl.className = 'visible ' + variant;
+        clearTimeout(bannerTimeout);
+        bannerTimeout = setTimeout(() => {
+          bannerEl.classList.remove('visible');
+        }, duration);
+      }
+
+      // =========================================================================
+      // 3. PROCEDURAL WEB AUDIO ENGINE
+      // =========================================================================
+      class SpaceAudioEngine {
+        constructor() {
+          this.ctx = null;
+          this.master = null;
+          this.engineGain = null;
+          this.engineOsc1 = null;
+          this.engineOsc2 = null;
+          this.engineFilter = null;
+          this.noiseFilter = null;
+          this.noiseGain = null;
+          this.ambienceGain = null;
+          this.initialized = false;
+          this.muted = localStorage.getItem(STORAGE_KEY_MUTE) === '1';
+          this.updateMuteUI();
+        }
+
+        init() {
+          if (this.initialized) {
+            if (this.ctx && this.ctx.state === 'suspended') {
+              this.ctx.resume();
+            }
+            return;
+          }
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+
+          this.ctx = new AudioCtx();
+          this.master = this.ctx.createGain();
+          this.master.gain.value = this.muted ? 0 : 0.72;
+          this.master.connect(this.ctx.destination);
+
+          // 1) Rocket engine hum (dual detuned oscillators + filtered noise)
+          this.engineFilter = this.ctx.createBiquadFilter();
+          this.engineFilter.type = 'lowpass';
+          this.engineFilter.frequency.value = 180;
+          this.engineFilter.Q.value = 2.2;
+
+          this.engineGain = this.ctx.createGain();
+          this.engineGain.gain.value = 0.08;
+
+          this.engineOsc1 = this.ctx.createOscillator();
+          this.engineOsc1.type = 'sawtooth';
+          this.engineOsc1.frequency.value = 54;
+
+          this.engineOsc2 = this.ctx.createOscillator();
+          this.engineOsc2.type = 'triangle';
+          this.engineOsc2.frequency.value = 108.5;
+
+          this.engineOsc1.connect(this.engineFilter);
+          this.engineOsc2.connect(this.engineFilter);
+          this.engineFilter.connect(this.engineGain);
+          this.engineGain.connect(this.master);
+
+          this.engineOsc1.start();
+          this.engineOsc2.start();
+
+          // Thruster roar (looping brown/pink noise buffer)
+          const bufferSize = this.ctx.sampleRate * 2;
+          const noiseBuf = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = noiseBuf.getChannelData(0);
+          let lastOut = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            lastOut = (lastOut + 0.04 * white) / 1.04;
+            data[i] = lastOut * 3.2;
+          }
+          this.noiseBuf = noiseBuf;
+
+          const noiseSrc = this.ctx.createBufferSource();
+          noiseSrc.buffer = noiseBuf;
+          noiseSrc.loop = true;
+
+          this.noiseFilter = this.ctx.createBiquadFilter();
+          this.noiseFilter.type = 'bandpass';
+          this.noiseFilter.frequency.value = 220;
+          this.noiseFilter.Q.value = 0.9;
+
+          this.noiseGain = this.ctx.createGain();
+          this.noiseGain.gain.value = 0.09;
+
+          noiseSrc.connect(this.noiseFilter);
+          this.noiseFilter.connect(this.noiseGain);
+          this.noiseGain.connect(this.master);
+          noiseSrc.start();
+
+          // 2) Subtle cosmic ambience pad
+          this.ambienceGain = this.ctx.createGain();
+          this.ambienceGain.gain.value = 0.045;
+          const ambFilter = this.ctx.createBiquadFilter();
+          ambFilter.type = 'lowpass';
+          ambFilter.frequency.value = 340;
+          this.ambienceGain.connect(ambFilter);
+          ambFilter.connect(this.master);
+
+          [110, 164.81, 220].forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            osc.type = idx === 1 ? 'triangle' : 'sine';
+            osc.frequency.value = freq;
+            osc.detune.value = (idx - 1) * 6;
+            osc.connect(this.ambienceGain);
+            osc.start();
+          });
+
+          this.initialized = true;
+        }
+
+        setMuted(muted) {
+          this.muted = muted;
+          localStorage.setItem(STORAGE_KEY_MUTE, muted ? '1' : '0');
+          if (this.master && this.ctx) {
+            this.master.gain.setTargetAtTime(muted ? 0 : 0.72, this.ctx.currentTime, 0.04);
+          }
+          this.updateMuteUI();
+        }
+
+        toggleMute() {
+          this.init();
+          this.setMuted(!this.muted);
+        }
+
+        updateMuteUI() {
+          iconSoundOn.style.display = this.muted ? 'none' : 'block';
+          iconSoundOff.style.display = this.muted ? 'block' : 'none';
+          btnSound.classList.toggle('muted', this.muted);
+        }
+
+        updateEngine(speedRatio, lateralSpeed, active) {
+          if (!this.initialized || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const targetGain = active ? (0.075 + (speedRatio - 1) * 0.03) : 0.025;
+          const targetNoise = active ? (0.08 + (speedRatio - 1) * 0.055) : 0.02;
+          const baseFreq = 50 + (speedRatio - 1) * 28 + Math.min(Math.abs(lateralSpeed) * 0.35, 10);
+          const cutoff = 160 + (speedRatio - 1) * 190 + Math.min(Math.abs(lateralSpeed) * 5, 90);
+
+          this.engineGain.gain.setTargetAtTime(targetGain, now, 0.08);
+          this.noiseGain.gain.setTargetAtTime(targetNoise, now, 0.08);
+          this.engineOsc1.frequency.setTargetAtTime(baseFreq, now, 0.08);
+          this.engineOsc2.frequency.setTargetAtTime(baseFreq * 2.01, now, 0.08);
+          this.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.08);
+          this.noiseFilter.frequency.setTargetAtTime(190 + (speedRatio - 1) * 140, now, 0.08);
+        }
+
+        playCollect(multiplier = 1) {
+          if (!this.initialized || !this.ctx || this.muted) return;
+          const now = this.ctx.currentTime;
+          const notes = [587.33, 880, 1174.66];
+          const pitchBoost = 1 + Math.min(multiplier - 1, 4) * 0.06;
+
+          notes.forEach((n, i) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = i === 2 ? 'sine' : 'triangle';
+            osc.frequency.setValueAtTime(n * pitchBoost, now + i * 0.042);
+            g.gain.setValueAtTime(0.0001, now + i * 0.042);
+            g.gain.exponentialRampToValueAtTime(0.14, now + i * 0.042 + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.042 + 0.24);
+            osc.connect(g);
+            g.connect(this.master);
+            osc.start(now + i * 0.042);
+            osc.stop(now + i * 0.042 + 0.26);
+          });
+        }
+
+        playNearMiss() {
+          if (!this.initialized || !this.ctx || this.muted || !this.noiseBuf) return;
+          const now = this.ctx.currentTime;
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuf;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1100, now);
+          filter.frequency.exponentialRampToValueAtTime(280, now + 0.22);
+          filter.Q.value = 3.2;
+
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.exponentialRampToValueAtTime(0.16, now + 0.04);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+          src.connect(filter);
+          filter.connect(g);
+          g.connect(this.master);
+          src.start(now);
+          src.stop(now + 0.25);
+        }
+
+        playStormAlert() {
+          if (!this.initialized || !this.ctx || this.muted) return;
+          const now = this.ctx.currentTime;
+          [0, 0.18].forEach((offset) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(640, now + offset);
+            osc.frequency.exponentialRampToValueAtTime(420, now + offset + 0.14);
+            g.gain.setValueAtTime(0.001, now + offset);
+            g.gain.exponentialRampToValueAtTime(0.11, now + offset + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.16);
+            osc.connect(g);
+            g.connect(this.master);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.17);
+          });
+        }
+
+        playCrash() {
+          if (!this.initialized || !this.ctx || this.muted) return;
+          const now = this.ctx.currentTime;
+
+          // Sub impact boom
+          const sub = this.ctx.createOscillator();
+          const subGain = this.ctx.createGain();
+          sub.type = 'sine';
+          sub.frequency.setValueAtTime(135, now);
+          sub.frequency.exponentialRampToValueAtTime(26, now + 0.65);
+          subGain.gain.setValueAtTime(0.45, now);
+          subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+          sub.connect(subGain);
+          subGain.connect(this.master);
+          sub.start(now);
+          sub.stop(now + 0.72);
+
+          // Metallic power-down sweep
+          const sweep = this.ctx.createOscillator();
+          const sweepGain = this.ctx.createGain();
+          sweep.type = 'sawtooth';
+          sweep.frequency.setValueAtTime(420, now);
+          sweep.frequency.exponentialRampToValueAtTime(55, now + 0.55);
+          sweepGain.gain.setValueAtTime(0.16, now);
+          sweepGain.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+          sweep.connect(sweepGain);
+          sweepGain.connect(this.master);
+          sweep.start(now);
+          sweep.stop(now + 0.58);
+
+          // Explosion noise burst
+          if (this.noiseBuf) {
+            const src = this.ctx.createBufferSource();
+            src.buffer = this.noiseBuf;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(2200, now);
+            filter.frequency.exponentialRampToValueAtTime(160, now + 0.75);
+            const g = this.ctx.createGain();
+            g.gain.setValueAtTime(0.42, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+            src.connect(filter);
+            filter.connect(g);
+            g.connect(this.master);
+            src.start(now);
+            src.stop(now + 0.82);
+          }
+        }
+      }
+
+      const audio = new SpaceAudioEngine();
+
+      // =========================================================================
+      // 4. THREE.JS SCENE, RENDERER & CAMERA SETUP
+      // =========================================================================
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        powerPreference: 'high-performance',
+        alpha: false
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.18;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x02040d);
+      scene.fog = new THREE.FogExp2(0x030614, 0.0042);
+
+      const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 700);
+      camera.position.set(0, 3.6, 8.8);
+
+      let baseFov = 62;
+      let baseCamZ = 8.8;
+      let baseCamY = 3.55;
+
+      function handleResize() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const aspect = w / Math.max(h, 1);
+
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        camera.aspect = aspect;
+
+        // Ensure mobile portrait sees the full playable lane width comfortably
+        if (aspect < 0.85) {
+          baseFov = 74;
+          baseCamZ = 10.6;
+          baseCamY = 4.2;
+        } else if (aspect < 1.2) {
+          baseFov = 67;
+          baseCamZ = 9.5;
+          baseCamY = 3.8;
+        } else {
+          baseFov = 60;
+          baseCamZ = 8.6;
+          baseCamY = 3.45;
+        }
+
+        camera.fov = baseFov;
+        camera.updateProjectionMatrix();
+      }
+
+      window.addEventListener('resize', handleResize);
+      window.addEventListener('orientationchange', () => setTimeout(handleResize, 120));
+      handleResize();
+
+      // Cinematic Lighting
+      const hemiLight = new THREE.HemisphereLight(0x70b8ff, 0x1a0b3b, 0.72);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xd8f0ff, 1.55);
+      sunLight.position.set(28, 36, 18);
+      scene.add(sunLight);
+
+      const rimLight = new THREE.DirectionalLight(0x9d4edd, 0.95);
+      rimLight.position.set(-30, -10, -25);
+      scene.add(rimLight);
+
+      const stormLight = new THREE.DirectionalLight(0xff4d6d, 0);
+      stormLight.position.set(0, 20, -40);
+      scene.add(stormLight);
+
+      // =========================================================================
+      // 5. PROCEDURAL TEXTURES GENERATOR
+      // =========================================================================
+      function makeCanvas(w, h) {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        return c;
+      }
+
+      function createGlowTexture(innerColor, midColor, outerColor = 'rgba(0,0,0,0)') {
+        const c = makeCanvas(256, 256);
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(128, 128, 2, 128, 128, 128);
+        g.addColorStop(0, innerColor);
+        g.addColorStop(0.28, midColor);
+        g.addColorStop(0.65, outerColor);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createNebulaTexture(c1, c2) {
+        const c = makeCanvas(512, 512);
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 512, 512);
+        for (let i = 0; i < 14; i++) {
+          const x = 156 + Math.random() * 200;
+          const y = 156 + Math.random() * 200;
+          const r = 70 + Math.random() * 95;
+          const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+          g.addColorStop(0, i % 2 === 0 ? c1 : c2);
+          g.addColorStop(0.5, i % 2 === 0 ? c2.replace(/[\d.]+\)$/, '0.16)') : c1.replace(/[\d.]+\)$/, '0.16)'));
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Soft circular alpha vignette so sprite borders are completely invisible
+        ctx.globalCompositeOperation = 'destination-in';
+        const mask = ctx.createRadialGradient(256, 256, 20, 256, 256, 248);
+        mask.addColorStop(0, 'rgba(255,255,255,1)');
+        mask.addColorStop(0.65, 'rgba(255,255,255,0.65)');
+        mask.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = mask;
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.globalCompositeOperation = 'source-over';
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createGalaxyTexture() {
+        const c = makeCanvas(512, 512);
+        const ctx = c.getContext('2d');
+        ctx.translate(256, 256);
+        const core = ctx.createRadialGradient(0, 0, 2, 0, 0, 120);
+        core.addColorStop(0, 'rgba(255, 250, 235, 0.95)');
+        core.addColorStop(0.22, 'rgba(135, 210, 255, 0.55)');
+        core.addColorStop(0.6, 'rgba(157, 78, 221, 0.16)');
+        core.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = core;
+        ctx.beginPath();
+        ctx.arc(0, 0, 130, 0, Math.PI * 2);
+        ctx.fill();
+
+        for (let arm = 0; arm < 2; arm++) {
+          for (let i = 0; i < 240; i++) {
+            const t = i / 240;
+            const angle = arm * Math.PI + t * 4.4 + (Math.random() - 0.5) * 0.45;
+            const dist = 16 + t * 210 + (Math.random() - 0.5) * 24;
+            const x = Math.cos(angle) * dist;
+            const y = Math.sin(angle) * dist * 0.55;
+            const size = (1 - t * 0.65) * (1.2 + Math.random() * 2.8);
+            ctx.fillStyle = t < 0.35
+              ? `rgba(180, 235, 255, ${0.55 - t * 0.4})`
+              : `rgba(195, 130, 255, ${0.45 - t * 0.35})`;
+            ctx.beginPath();
+            ctx.arc(x, y, size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createGasGiantTexture(palette) {
+        const c = makeCanvas(512, 256);
+        const ctx = c.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 0, 256);
+        palette.forEach((stop, idx) => {
+          grad.addColorStop(idx / (palette.length - 1), stop);
+        });
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 256);
+
+        // Swirling atmospheric bands & storms
+        for (let i = 0; i < 55; i++) {
+          const y = Math.random() * 256;
+          const h = 2 + Math.random() * 14;
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.04 + Math.random() * 0.12})`;
+          ctx.fillRect(0, y, 512, h);
+        }
+        for (let i = 0; i < 16; i++) {
+          const x = Math.random() * 512;
+          const y = 30 + Math.random() * 196;
+          const rx = 18 + Math.random() * 44;
+          const ry = 5 + Math.random() * 10;
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.14)' : 'rgba(10, 14, 30, 0.18)';
+          ctx.beginPath();
+          ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.wrapS = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      function createRockyTexture(baseHex, craterHex, accentHex) {
+        const c = makeCanvas(512, 256);
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, 512, 256);
+
+        // Surface mottling
+        for (let i = 0; i < 240; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 256;
+          const r = 4 + Math.random() * 28;
+          ctx.fillStyle = i % 3 === 0 ? accentHex : craterHex;
+          ctx.globalAlpha = 0.08 + Math.random() * 0.14;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Craters with rim highlight
+        ctx.globalAlpha = 1;
+        for (let i = 0; i < 42; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 256;
+          const r = 4 + Math.random() * 16;
+          ctx.fillStyle = 'rgba(0,0,0,0.34)';
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(x - 1, y - 1, r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.wrapS = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      function createLavaEmissiveTexture() {
+        const c = makeCanvas(256, 256);
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 28; i++) {
+          let x = Math.random() * 256;
+          let y = Math.random() * 256;
+          ctx.strokeStyle = i % 2 === 0 ? '#ff5500' : '#ffaa22';
+          ctx.lineWidth = 1.5 + Math.random() * 3.5;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          for (let s = 0; s < 5; s++) {
+            x += (Math.random() - 0.5) * 48;
+            y += (Math.random() - 0.5) * 48;
+            ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createRingTexture(c1, c2) {
+        const c = makeCanvas(256, 32);
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, 256, 0);
+        g.addColorStop(0.0, 'rgba(0,0,0,0)');
+        g.addColorStop(0.15, c1);
+        g.addColorStop(0.38, 'rgba(255,255,255,0.12)');
+        g.addColorStop(0.55, c2);
+        g.addColorStop(0.78, c1);
+        g.addColorStop(0.92, 'rgba(255,255,255,0.2)');
+        g.addColorStop(1.0, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 32);
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createBarrierBeamTexture() {
+        const c = makeCanvas(256, 128);
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, 0, 128);
+        g.addColorStop(0, 'rgba(255, 60, 140, 0)');
+        g.addColorStop(0.2, 'rgba(255, 60, 140, 0.55)');
+        g.addColorStop(0.5, 'rgba(255, 220, 240, 0.95)');
+        g.addColorStop(0.8, 'rgba(255, 60, 140, 0.55)');
+        g.addColorStop(1, 'rgba(255, 60, 140, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 128);
+
+        // Energy scanlines
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+        for (let x = 0; x < 256; x += 16) {
+          ctx.fillRect(x, 18, 4, 92);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.wrapS = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      const TEX = {
+        glowCyan: createGlowTexture('rgba(225,255,255,1)', 'rgba(56,242,255,0.55)', 'rgba(30,100,255,0.12)'),
+        glowAmber: createGlowTexture('rgba(255,245,210,1)', 'rgba(255,140,30,0.6)', 'rgba(255,50,10,0.1)'),
+        glowViolet: createGlowTexture('rgba(240,210,255,0.9)', 'rgba(157,78,221,0.45)', 'rgba(40,10,90,0.08)'),
+        nebulaCyan: createNebulaTexture('rgba(20, 210, 255, 0.42)', 'rgba(70, 90, 255, 0.35)'),
+        nebulaMagenta: createNebulaTexture('rgba(255, 50, 160, 0.36)', 'rgba(130, 50, 230, 0.34)'),
+        nebulaTeal: createNebulaTexture('rgba(0, 245, 200, 0.34)', 'rgba(35, 130, 255, 0.28)'),
+        galaxy: createGalaxyTexture(),
+        planetJupiter: createGasGiantTexture(['#3c1f14', '#c97b49', '#f4d3a1', '#9e472a', '#e6a86e', '#5a2819']),
+        planetNeptune: createGasGiantTexture(['#071b4a', '#1658b5', '#38d8ff', '#1a75d2', '#7ef2ff', '#0b2b6b']),
+        planetViolet: createGasGiantTexture(['#1e0a3c', '#6a2fb5', '#d972ff', '#4b208f', '#ffb3e6', '#210c45']),
+        planetEmerald: createGasGiantTexture(['#062925', '#0e7c7b', '#56f0c8', '#155e63', '#a6fff2', '#0a332e']),
+        planetMars: createRockyTexture('#8c3823', '#4f1c11', '#d16847'),
+        planetMoon: createRockyTexture('#7c8599', '#4a5263', '#b8c4db'),
+        rockDark: createRockyTexture('#43495c', '#232736', '#727c99'),
+        lavaCrack: createLavaEmissiveTexture(),
+        ringCyan: createRingTexture('rgba(120, 235, 255, 0.72)', 'rgba(190, 140, 255, 0.5)'),
+        ringGold: createRingTexture('rgba(255, 214, 145, 0.75)', 'rgba(215, 155, 95, 0.45)'),
+        barrierBeam: createBarrierBeamTexture()
+      };
+
+      // =========================================================================
+      // 6. DEEP SPACE ENVIRONMENT (STARS, WARP STREAKS, NEBULAE, GALAXIES, SCENIC PLANETS)
+      // =========================================================================
+      // A) Distant twinkling starfield dome
+      const STAR_COUNT = 2200;
+      const starGeo = new THREE.BufferGeometry();
+      const starPos = new Float32Array(STAR_COUNT * 3);
+      const starCol = new Float32Array(STAR_COUNT * 3);
+      const starPalette = [
+        new THREE.Color(0xffffff),
+        new THREE.Color(0x9be7ff),
+        new THREE.Color(0xc5b3ff),
+        new THREE.Color(0xffe5b4)
+      ];
+      for (let i = 0; i < STAR_COUNT; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const r = 240 + Math.random() * 140;
+        starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        starPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+        starPos[i * 3 + 2] = r * Math.cos(phi);
+        const c = starPalette[i % starPalette.length];
+        const b = 0.65 + Math.random() * 0.35;
+        starCol[i * 3] = c.r * b;
+        starCol[i * 3 + 1] = c.g * b;
+        starCol[i * 3 + 2] = c.b * b;
+      }
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+      starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
+      const starField = new THREE.Points(
+        starGeo,
+        new THREE.PointsMaterial({ size: 1.45, vertexColors: true, transparent: true, opacity: 0.9, fog: false })
+      );
+      scene.add(starField);
+
+      // B) High-speed 3D Warp Star Streaks rushing past camera
+      const WARP_COUNT = 950;
+      const warpGeo = new THREE.BufferGeometry();
+      const warpPositions = new Float32Array(WARP_COUNT * 6);
+      const warpColors = new Float32Array(WARP_COUNT * 6);
+      const warpData = [];
+
+      for (let i = 0; i < WARP_COUNT; i++) {
+        let x = (Math.random() - 0.5) * 140;
+        let y = (Math.random() - 0.5) * 95 + 4;
+        // Keep central eye-line slightly clearer so foreground readability stays crisp
+        if (Math.abs(x) < 6 && Math.abs(y - 2) < 5) {
+          x += x >= 0 ? 7 : -7;
+        }
+        const z = -Math.random() * 260 + 18;
+        const speedMult = 0.8 + Math.random() * 1.1;
+        warpData.push({ x, y, z, speedMult });
+
+        const col = i % 5 === 0 ? new THREE.Color(0x9d7bff) : (i % 3 === 0 ? new THREE.Color(0x56f2ff) : new THREE.Color(0xe6f7ff));
+        for (let v = 0; v < 2; v++) {
+          const fade = v === 0 ? 1.0 : 0.2;
+          warpColors[i * 6 + v * 3] = col.r * fade;
+          warpColors[i * 6 + v * 3 + 1] = col.g * fade;
+          warpColors[i * 6 + v * 3 + 2] = col.b * fade;
+        }
+      }
+      warpGeo.setAttribute('position', new THREE.BufferAttribute(warpPositions, 3));
+      warpGeo.setAttribute('color', new THREE.BufferAttribute(warpColors, 3));
+      const warpLines = new THREE.LineSegments(
+        warpGeo,
+        new THREE.LineBasicMaterial({
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      scene.add(warpLines);
+
+      // C) Glowing Nebula Clouds & Distant Galaxies
+      const nebulaSprites = [];
+      const nebTextures = [TEX.nebulaCyan, TEX.nebulaMagenta, TEX.nebulaTeal];
+      for (let i = 0; i < 16; i++) {
+        const mat = new THREE.SpriteMaterial({
+          map: nebTextures[i % nebTextures.length],
+          transparent: true,
+          opacity: 0.48,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false
+        });
+        const sp = new THREE.Sprite(mat);
+        const side = i % 2 === 0 ? 1 : -1;
+        sp.position.set(
+          side * (24 + Math.random() * 90),
+          (Math.random() - 0.35) * 70,
+          -60 - Math.random() * 260
+        );
+        const scale = 65 + Math.random() * 85;
+        sp.scale.set(scale * 1.35, scale, 1);
+        scene.add(sp);
+        nebulaSprites.push({ sprite: sp, speedMult: 0.22 + Math.random() * 0.18, baseX: sp.position.x });
+      }
+
+      // Distant rotating spiral galaxies
+      const galaxies = [];
+      for (let i = 0; i < 3; i++) {
+        const gMat = new THREE.MeshBasicMaterial({
+          map: TEX.galaxy,
+          transparent: true,
+          opacity: 0.65,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          fog: false
+        });
+        const gMesh = new THREE.Mesh(new THREE.PlaneGeometry(95, 95), gMat);
+        gMesh.position.set(
+          (i === 0 ? -95 : i === 1 ? 105 : -15),
+          (i === 0 ? 48 : i === 1 ? 35 : -52),
+          -310 - i * 45
+        );
+        gMesh.rotation.set(0.4 + i * 0.3, 0.2 - i * 0.25, i);
+        scene.add(gMesh);
+        galaxies.push(gMesh);
+      }
+
+      // D) Huge Scenic Background Planets (fly past outside the playable lane for grand 3D scale)
+      const scenicPlanets = [];
+      const scenicConfigs = [
+        { tex: TEX.planetViolet, r: 22, ring: TEX.ringCyan, x: -46, y: 16, z: -180 },
+        { tex: TEX.planetJupiter, r: 30, ring: TEX.ringGold, x: 54, y: -14, z: -290 },
+        { tex: TEX.planetEmerald, r: 16, ring: null, x: -38, y: -18, z: -110 },
+        { tex: TEX.planetNeptune, r: 24, ring: null, x: 44, y: 22, z: -230 }
+      ];
+
+      scenicConfigs.forEach((cfg) => {
+        const grp = new THREE.Group();
+        const sphere = new THREE.Mesh(
+          new THREE.SphereGeometry(cfg.r, 36, 28),
+          new THREE.MeshStandardMaterial({
+            map: cfg.tex,
+            roughness: 0.72,
+            metalness: 0.05
+          })
+        );
+        grp.add(sphere);
+
+        const halo = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: TEX.glowCyan,
+            transparent: true,
+            opacity: 0.26,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        halo.scale.set(cfg.r * 3.1, cfg.r * 3.1, 1);
+        grp.add(halo);
+
+        if (cfg.ring) {
+          const ringMesh = new THREE.Mesh(
+            new THREE.RingGeometry(cfg.r * 1.32, cfg.r * 2.15, 64),
+            new THREE.MeshBasicMaterial({
+              map: cfg.ring,
+              transparent: true,
+              opacity: 0.78,
+              side: THREE.DoubleSide,
+              depthWrite: false
+            })
+          );
+          ringMesh.rotation.x = Math.PI * 0.42;
+          ringMesh.rotation.y = 0.24;
+          grp.add(ringMesh);
+        }
+
+        grp.position.set(cfg.x, cfg.y, cfg.z);
+        scene.add(grp);
+        scenicPlanets.push({
+          group: grp,
+          sphere,
+          rotSpeed: 0.08 + Math.random() * 0.08,
+          speedMult: 0.34
+        });
+      });
+
+      // =========================================================================
+      // 7. CUTE FUTURISTIC 3D ROBOT (REFERENCE-MATCHED) + HOVER THRUSTERS
+      // =========================================================================
+      const robotRoot = new THREE.Group();
+      robotRoot.position.set(0, ROBOT_Y_BASE + 0.22, ROBOT_Z);
+      scene.add(robotRoot);
+
+      const robotBody = new THREE.Group();
+      robotRoot.add(robotBody);
+
+      // Procedural Textures for Robot Details
+      function createRobotFaceTexture(blinking = false) {
+        const c = makeCanvas(512, 256);
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#071124';
+        ctx.fillRect(0, 0, 512, 256);
+
+        // Subtle glass screen reflection
+        const sheen = ctx.createLinearGradient(0, 0, 512, 256);
+        sheen.addColorStop(0, 'rgba(120, 210, 255, 0.14)');
+        sheen.addColorStop(0.5, 'rgba(0, 0, 0, 0)');
+        sheen.addColorStop(1, 'rgba(56, 200, 255, 0.08)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(0, 0, 512, 256);
+
+        ctx.strokeStyle = '#4ee8ff';
+        ctx.lineCap = 'round';
+        ctx.shadowColor = '#28d8ff';
+        ctx.shadowBlur = 18;
+
+        // Happy curved crescent eyes (^ ^)
+        ctx.lineWidth = 22;
+        if (blinking) {
+          [-108, 108].forEach((ox) => {
+            ctx.beginPath();
+            ctx.moveTo(256 + ox - 38, 118);
+            ctx.lineTo(256 + ox + 38, 118);
+            ctx.stroke();
+          });
+        } else {
+          [-108, 108].forEach((ox) => {
+            ctx.beginPath();
+            ctx.arc(256 + ox, 134, 42, Math.PI * 1.15, Math.PI * 1.85);
+            ctx.stroke();
+          });
+        }
+
+        // Cute happy smile
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.arc(256, 162, 28, Math.PI * 0.18, Math.PI * 0.82);
+        ctx.stroke();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createRobotBadgeTexture() {
+        const c = makeCanvas(256, 256);
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 256, 256);
+
+        // Outer soft glow ring
+        const glow = ctx.createRadialGradient(128, 128, 40, 128, 128, 124);
+        glow.addColorStop(0, 'rgba(56, 210, 255, 0.95)');
+        glow.addColorStop(0.72, 'rgba(30, 135, 240, 0.95)');
+        glow.addColorStop(0.84, 'rgba(130, 235, 255, 0.65)');
+        glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(128, 128, 124, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp blue badge disc
+        const disc = ctx.createLinearGradient(60, 40, 200, 210);
+        disc.addColorStop(0, '#5be2ff');
+        disc.addColorStop(1, '#1d72e8');
+        ctx.fillStyle = disc;
+        ctx.beginPath();
+        ctx.arc(128, 128, 86, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(210, 250, 255, 0.85)';
+        ctx.lineWidth = 8;
+        ctx.stroke();
+
+        // Bold white "S"
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 112px "Segoe UI", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('S', 128, 134);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createHoverDiscTexture() {
+        const c = makeCanvas(512, 512);
+        const ctx = c.getContext('2d');
+        ctx.translate(256, 256);
+
+        // Steel-white outer housing
+        ctx.fillStyle = '#dde7f5';
+        ctx.beginPath();
+        ctx.arc(0, 0, 252, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Segmented outer blue/silver rim blocks (matching Bottom View)
+        for (let i = 0; i < 8; i++) {
+          const a0 = (i / 8) * Math.PI * 2;
+          const a1 = ((i + 0.55) / 8) * Math.PI * 2;
+          ctx.fillStyle = i % 2 === 0 ? '#5c8bd6' : '#a9bddb';
+          ctx.beginPath();
+          ctx.arc(0, 0, 246, a0, a1);
+          ctx.arc(0, 0, 206, a1, a0, true);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Dark turbine cavity
+        ctx.fillStyle = '#12223d';
+        ctx.beginPath();
+        ctx.arc(0, 0, 204, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Two concentric segmented glowing cyan rings
+        [174, 126].forEach((radius, rIdx) => {
+          const segs = 12;
+          for (let i = 0; i < segs; i++) {
+            const a0 = (i / segs) * Math.PI * 2 + 0.05;
+            const a1 = ((i + 0.72) / segs) * Math.PI * 2;
+            ctx.strokeStyle = rIdx === 0 ? '#44e5ff' : '#7cf3ff';
+            ctx.lineWidth = rIdx === 0 ? 18 : 15;
+            ctx.beginPath();
+            ctx.arc(0, 0, radius, a0, a1);
+            ctx.stroke();
+          }
+        });
+
+        // Bright glowing cyan turbine core
+        const core = ctx.createRadialGradient(0, 0, 6, 0, 0, 92);
+        core.addColorStop(0, '#ffffff');
+        core.addColorStop(0.35, '#8ef7ff');
+        core.addColorStop(0.7, '#22c8ff');
+        core.addColorStop(1, 'rgba(18, 34, 61, 0)');
+        ctx.fillStyle = core;
+        ctx.beginPath();
+        ctx.arc(0, 0, 94, 0, Math.PI * 2);
+        ctx.fill();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      const faceTexOpen = createRobotFaceTexture(false);
+      const faceTexBlink = createRobotFaceTexture(true);
+      const badgeTex = createRobotBadgeTexture();
+      const hoverDiscTex = createHoverDiscTexture();
+
+      const matWhiteArmor = new THREE.MeshStandardMaterial({
+        color: 0xf4f7fc,
+        roughness: 0.28,
+        metalness: 0.14
+      });
+      const matSeamLine = new THREE.MeshStandardMaterial({
+        color: 0x8ea2c2,
+        roughness: 0.45,
+        metalness: 0.3
+      });
+      const matSteelBlue = new THREE.MeshStandardMaterial({
+        color: 0x3b76cb,
+        roughness: 0.3,
+        metalness: 0.42
+      });
+      const matNavyJoint = new THREE.MeshStandardMaterial({
+        color: 0x1a2847,
+        roughness: 0.4,
+        metalness: 0.55
+      });
+      const matCyanGlow = new THREE.MeshBasicMaterial({
+        color: 0x52e8ff
+      });
+
+      // --- 1) HEAD GROUP ---
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 0.58, 0);
+      robotBody.add(headGroup);
+
+      // Rounded wide helmet shell
+      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 24), matWhiteArmor);
+      helmet.scale.set(1.18, 0.9, 0.94);
+      headGroup.add(helmet);
+
+      // Subtle helmet crown seam line (matching Back & Side views)
+      const headSeam = new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.008, 8, 40), matSeamLine);
+      headSeam.rotation.x = Math.PI * 0.5;
+      headSeam.position.y = 0.14;
+      headSeam.scale.set(1.14, 0.92, 1);
+      headGroup.add(headSeam);
+
+      // Glossy dark face frame + screen on front (-Z)
+      const faceBezel = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.44, 0.12), matNavyJoint);
+      faceBezel.position.set(0, -0.02, -0.4);
+      headGroup.add(faceBezel);
+
+      // Rounded screen corners illusion via slightly recessed rounded dark bezel cap
+      const faceMat = new THREE.MeshBasicMaterial({ map: faceTexOpen });
+      const faceScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.37), faceMat);
+      faceScreen.position.set(0, -0.02, -0.465);
+      faceScreen.rotation.y = Math.PI; // face forward (-Z)
+      headGroup.add(faceScreen);
+
+      // Top Center Antenna with Glowing Blue Orb
+      const antBase = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, 0.04, 16), matSteelBlue);
+      antBase.position.set(0, 0.45, 0);
+      headGroup.add(antBase);
+
+      const antStalk = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.17, 12), matNavyJoint);
+      antStalk.position.set(0, 0.54, 0);
+      headGroup.add(antStalk);
+
+      const antOrb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 14), matCyanGlow);
+      antOrb.position.set(0, 0.64, 0);
+      headGroup.add(antOrb);
+
+      const antHalo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: TEX.glowCyan,
+          transparent: true,
+          opacity: 0.65,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      antHalo.position.set(0, 0.64, 0);
+      antHalo.scale.set(0.45, 0.45, 1);
+      headGroup.add(antHalo);
+
+      // Side Circular Ear Cups with Concentric Glowing Cyan Rings
+      [-1, 1].forEach((side) => {
+        const earGrp = new THREE.Group();
+        earGrp.position.set(side * 0.56, -0.02, 0.01);
+        earGrp.rotation.y = side * Math.PI * 0.5;
+
+        const earHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.11, 24), matSteelBlue);
+        earHousing.rotation.x = Math.PI * 0.5;
+        earGrp.add(earHousing);
+
+        const earFace = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.125, 24), matNavyJoint);
+        earFace.rotation.x = Math.PI * 0.5;
+        earGrp.add(earFace);
+
+        const outerRing = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.02, 10, 24), matCyanGlow);
+        outerRing.position.z = 0.065;
+        earGrp.add(outerRing);
+
+        const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.018, 10, 20), matCyanGlow);
+        innerRing.position.z = 0.068;
+        earGrp.add(innerRing);
+
+        headGroup.add(earGrp);
+      });
+
+      // --- 2) NECK & TAPERED FLOATING TORSO ---
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.14, 18), matNavyJoint);
+      neck.position.set(0, 0.14, 0);
+      robotBody.add(neck);
+
+      // Lathe profile matching the exact torso silhouette (rounded shoulders, waist notch, rounded capsule bottom)
+      const torsoPoints = [
+        new THREE.Vector2(0.0, -0.62),
+        new THREE.Vector2(0.14, -0.60),
+        new THREE.Vector2(0.24, -0.52),
+        new THREE.Vector2(0.27, -0.43),
+        new THREE.Vector2(0.25, -0.39),
+        new THREE.Vector2(0.29, -0.35),
+        new THREE.Vector2(0.37, -0.15),
+        new THREE.Vector2(0.41, 0.04),
+        new THREE.Vector2(0.36, 0.14),
+        new THREE.Vector2(0.20, 0.17),
+        new THREE.Vector2(0.0, 0.17)
+      ];
+      const torsoGeo = new THREE.LatheGeometry(torsoPoints, 32);
+      const torsoMesh = new THREE.Mesh(torsoGeo, matWhiteArmor);
+      torsoMesh.scale.set(1.02, 1, 0.88);
+      robotBody.add(torsoMesh);
+
+      // Dark navy waist band separating upper torso & lower capsule tip
+      const waistRing = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.022, 10, 32), matNavyJoint);
+      waistRing.rotation.x = Math.PI * 0.5;
+      waistRing.position.set(0, -0.39, 0);
+      waistRing.scale.set(1.02, 0.88, 1);
+      robotBody.add(waistRing);
+
+      // Front Chest Glowing "S" Badge (-Z)
+      const badgeMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.32, 0.32),
+        new THREE.MeshBasicMaterial({ map: badgeTex, transparent: true })
+      );
+      badgeMesh.position.set(0, -0.08, -0.358);
+      badgeMesh.rotation.y = Math.PI;
+      robotBody.add(badgeMesh);
+
+      // Back Torso Reference Details (+Z): horizontal seam, 3 vent slits (right), circular rivet port (left)
+      const backSeam = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.014, 0.02), matSeamLine);
+      backSeam.position.set(0, 0.05, 0.34);
+      robotBody.add(backSeam);
+
+      for (let v = 0; v < 3; v++) {
+        const vent = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.016, 0.025), matNavyJoint);
+        vent.position.set(0.16, -0.02 - v * 0.036, 0.345);
+        robotBody.add(vent);
+      }
+
+      const backPort = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.025, 16), matSeamLine);
+      backPort.rotation.x = Math.PI * 0.5;
+      backPort.position.set(-0.16, -0.06, 0.345);
+      robotBody.add(backPort);
+
+      // --- 3) ARMS WITH SHOULDER CYAN DOTS & ARTICULATED HANDS ---
+      const armL = new THREE.Group();
+      const armR = new THREE.Group();
+      [
+        { grp: armL, side: -1 },
+        { grp: armR, side: 1 }
+      ].forEach(({ grp, side }) => {
+        grp.position.set(side * 0.44, 0.04, 0);
+
+        // White shoulder ball + glowing cyan outer dot
+        const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.14, 18, 16), matWhiteArmor);
+        grp.add(shoulder);
+
+        const shoulderDot = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.03, 16), matCyanGlow);
+        shoulderDot.rotation.z = Math.PI * 0.5;
+        shoulderDot.position.set(side * 0.132, 0, 0);
+        grp.add(shoulderDot);
+
+        // Navy upper arm sleeve
+        const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.092, 0.17, 16), matNavyJoint);
+        upperArm.position.set(side * 0.04, -0.15, 0);
+        upperArm.rotation.z = side * 0.16;
+        grp.add(upperArm);
+
+        // White flared forearm gauntlet + navy wrist cuff
+        const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.118, 0.21, 16), matWhiteArmor);
+        forearm.position.set(side * 0.075, -0.32, 0.02);
+        forearm.rotation.z = side * 0.12;
+        forearm.rotation.x = -0.18;
+        grp.add(forearm);
+
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.108, 0.04, 16), matNavyJoint);
+        cuff.position.set(side * 0.085, -0.42, 0.04);
+        cuff.rotation.z = side * 0.12;
+        cuff.rotation.x = -0.18;
+        grp.add(cuff);
+
+        // Cute articulated hand with 3 fingers + thumb
+        const handGrp = new THREE.Group();
+        handGrp.position.set(side * 0.09, -0.49, 0.05);
+        handGrp.rotation.x = -0.18;
+
+        const palm = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), matWhiteArmor);
+        palm.scale.set(0.85, 0.95, 1.05);
+        handGrp.add(palm);
+
+        for (let f = -1; f <= 1; f++) {
+          const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.065, 6, 8), matWhiteArmor);
+          finger.position.set(side * 0.015, -0.09, f * 0.045);
+          handGrp.add(finger);
+        }
+        const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.023, 0.05, 6, 8), matWhiteArmor);
+        thumb.position.set(-side * 0.055, -0.05, -0.055);
+        thumb.rotation.z = side * 0.45;
+        handGrp.add(thumb);
+
+        grp.add(handGrp);
+        // Slightly swept back for flying posture
+        grp.rotation.x = 0.22;
+        grp.rotation.z = side * 0.08;
+        robotBody.add(grp);
+      });
+
+      // --- 4) FLOATING HOVER REPULSOR DISC + ROCKET PROPULSION ---
+      const hoverDiscGroup = new THREE.Group();
+      hoverDiscGroup.position.set(0, -0.84, 0.02);
+      robotBody.add(hoverDiscGroup);
+
+      const discRim = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.075, 36), matSteelBlue);
+      hoverDiscGroup.add(discRim);
+
+      const discTopMat = new THREE.MeshBasicMaterial({ map: hoverDiscTex });
+      const discTop = new THREE.Mesh(new THREE.CircleGeometry(0.54, 36), discTopMat);
+      discTop.rotation.x = -Math.PI * 0.5;
+      discTop.position.y = 0.04;
+      hoverDiscGroup.add(discTop);
+
+      const discBottom = new THREE.Mesh(new THREE.CircleGeometry(0.54, 36), discTopMat);
+      discBottom.rotation.x = Math.PI * 0.5;
+      discBottom.position.y = -0.04;
+      hoverDiscGroup.add(discBottom);
+
+      // Glowing blue energy cushion & rear rocket propulsion plumes from hover disc
+      const thrusterFlames = [];
+      const flameInnerGeo = new THREE.ConeGeometry(0.18, 0.95, 16);
+      const flameOuterGeo = new THREE.ConeGeometry(0.32, 1.55, 16);
+      const flameInnerMat = new THREE.MeshBasicMaterial({
+        color: 0xe6ffff,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const flameOuterMat = new THREE.MeshBasicMaterial({
+        color: 0x1ea8ff,
+        transparent: true,
+        opacity: 0.55,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      // Main underside/rear hover-jet plume + side stabilizer micro-jets
+      const jetConfigs = [
+        { x: 0, y: -0.08, z: 0.22, rx: Math.PI * 0.56, scale: 1.0 },
+        { x: -0.26, y: -0.05, z: 0.2, rx: Math.PI * 0.54, scale: 0.48 },
+        { x: 0.26, y: -0.05, z: 0.2, rx: Math.PI * 0.54, scale: 0.48 }
+      ];
+
+      jetConfigs.forEach((jc) => {
+        const inner = new THREE.Mesh(flameInnerGeo, flameInnerMat);
+        inner.rotation.x = jc.rx;
+        inner.position.set(jc.x, jc.y, jc.z + 0.34 * jc.scale);
+        inner.scale.setScalar(jc.scale);
+        hoverDiscGroup.add(inner);
+
+        const outer = new THREE.Mesh(flameOuterGeo, flameOuterMat);
+        outer.rotation.x = jc.rx;
+        outer.position.set(jc.x, jc.y, jc.z + 0.58 * jc.scale);
+        outer.scale.setScalar(jc.scale);
+        hoverDiscGroup.add(outer);
+
+        const glowSprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: TEX.glowCyan,
+            transparent: true,
+            opacity: 0.58,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        glowSprite.position.set(jc.x, jc.y, jc.z);
+        glowSprite.scale.set(1.25 * jc.scale, 1.25 * jc.scale, 1);
+        hoverDiscGroup.add(glowSprite);
+
+        thrusterFlames.push({ inner, outer, glowSprite, baseScale: jc.scale });
+      });
+
+      // Dynamic blue propulsion light illuminating hover disc & nearby space
+      const thrusterLight = new THREE.PointLight(0x38e4ff, 1.25, 11, 1.8);
+      thrusterLight.position.set(0, -0.75, 0.95);
+      robotBody.add(thrusterLight);
+
+      // Continuous Blue Energy Particle Trail behind Robot
+      const TRAIL_PARTICLES = 90;
+      const trailGeo = new THREE.BufferGeometry();
+      const trailPos = new Float32Array(TRAIL_PARTICLES * 3);
+      const trailCol = new Float32Array(TRAIL_PARTICLES * 3);
+      const trailMeta = [];
+      for (let i = 0; i < TRAIL_PARTICLES; i++) {
+        trailMeta.push({ x: 0, y: -100, z: 0, vx: 0, vy: 0, life: 0, maxLife: 0.45 });
+        trailPos[i * 3 + 1] = -100;
+      }
+      trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
+      trailGeo.setAttribute('color', new THREE.BufferAttribute(trailCol, 3));
+      const trailPoints = new THREE.Points(
+        trailGeo,
+        new THREE.PointsMaterial({
+          size: 0.46,
+          map: TEX.glowCyan,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.9,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      scene.add(trailPoints);
+      let trailCursor = 0;
+
+      function emitTrailParticle(x, y, z, spread = 0.18) {
+        const p = trailMeta[trailCursor];
+        trailCursor = (trailCursor + 1) % TRAIL_PARTICLES;
+        p.x = x + (Math.random() - 0.5) * spread;
+        p.y = y + (Math.random() - 0.5) * spread;
+        p.z = z;
+        p.vx = (Math.random() - 0.5) * 0.9;
+        p.vy = (Math.random() - 0.5) * 0.9;
+        p.life = 0.34 + Math.random() * 0.22;
+        p.maxLife = p.life;
+      }
+
+      // =========================================================================
+      // 8. SHARED BURST / EXPLOSION PARTICLE POOL
+      // =========================================================================
+      const BURST_COUNT = 160;
+      const burstGeo = new THREE.BufferGeometry();
+      const burstPos = new Float32Array(BURST_COUNT * 3);
+      const burstCol = new Float32Array(BURST_COUNT * 3);
+      const burstMeta = [];
+      for (let i = 0; i < BURST_COUNT; i++) {
+        burstMeta.push({ x: 0, y: -200, z: 0, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 1, r: 0, g: 1, b: 1 });
+        burstPos[i * 3 + 1] = -200;
+      }
+      burstGeo.setAttribute('position', new THREE.BufferAttribute(burstPos, 3));
+      burstGeo.setAttribute('color', new THREE.BufferAttribute(burstCol, 3));
+      const burstPoints = new THREE.Points(
+        burstGeo,
+        new THREE.PointsMaterial({
+          size: 0.72,
+          map: TEX.glowCyan,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.95,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      scene.add(burstPoints);
+      let burstCursor = 0;
+
+      function spawnBurst(x, y, z, count, colorA, colorB, speedScale = 12) {
+        for (let i = 0; i < count; i++) {
+          const p = burstMeta[burstCursor];
+          burstCursor = (burstCursor + 1) % BURST_COUNT;
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+          const spd = (0.35 + Math.random() * 0.85) * speedScale;
+          p.x = x;
+          p.y = y;
+          p.z = z;
+          p.vx = Math.sin(phi) * Math.cos(theta) * spd;
+          p.vy = Math.sin(phi) * Math.sin(theta) * spd;
+          p.vz = Math.cos(phi) * spd;
+          p.life = 0.45 + Math.random() * 0.55;
+          p.maxLife = p.life;
+          const mix = Math.random();
+          p.r = colorA.r * (1 - mix) + colorB.r * mix;
+          p.g = colorA.g * (1 - mix) + colorB.g * mix;
+          p.b = colorA.b * (1 - mix) + colorB.b * mix;
+        }
+      }
+
+      // =========================================================================
+      // 9. SHARED GEOMETRIES & MATERIALS FOR OBSTACLES & ENERGY CRYSTALS
+      // =========================================================================
+      function makeDisplacedRockGeometry(radius, detail, jitter) {
+        const geo = new THREE.IcosahedronGeometry(radius, detail);
+        const pos = geo.attributes.position;
+        const v = new THREE.Vector3();
+        // Deterministic spatial hash so seamless vertices displace identically!
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i);
+          const n = Math.sin(v.x * 3.7 + 1.1) * Math.cos(v.y * 4.1 - 0.7) * Math.sin(v.z * 3.3 + 2.3);
+          const n2 = Math.cos(v.x * 7.2 - v.z * 5.1) * 0.4;
+          const disp = 1 + (n + n2) * jitter;
+          v.multiplyScalar(disp);
+          pos.setXYZ(i, v.x, v.y, v.z);
+        }
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      const SHARED_GEOS = {
+        planetSphere: new THREE.SphereGeometry(1, 32, 24),
+        planetRing: new THREE.RingGeometry(1.32, 2.05, 48),
+        asteroidA: makeDisplacedRockGeometry(1, 2, 0.22),
+        asteroidB: makeDisplacedRockGeometry(1, 1, 0.28),
+        meteorite: makeDisplacedRockGeometry(1, 1, 0.34),
+        spaceRock: makeDisplacedRockGeometry(1, 2, 0.16),
+        crystalCore: new THREE.OctahedronGeometry(0.58, 0),
+        crystalRing: new THREE.TorusGeometry(0.78, 0.04, 8, 24),
+        pylon: new THREE.CylinderGeometry(0.24, 0.32, 2.8, 12),
+        pylonCap: new THREE.SphereGeometry(0.28, 12, 10),
+        beamPlane: new THREE.PlaneGeometry(1, 1.3),
+        debrisHull: new THREE.CylinderGeometry(0.55, 0.65, 1.8, 12),
+        debrisPanel: new THREE.BoxGeometry(2.4, 0.08, 0.85),
+        debrisRing: new THREE.TorusGeometry(0.85, 0.12, 8, 20)
+      };
+
+      const SHARED_MATS = {
+        planets: [
+          new THREE.MeshStandardMaterial({ map: TEX.planetJupiter, roughness: 0.72, metalness: 0.05 }),
+          new THREE.MeshStandardMaterial({ map: TEX.planetNeptune, roughness: 0.62, metalness: 0.1 }),
+          new THREE.MeshStandardMaterial({ map: TEX.planetViolet, roughness: 0.68, metalness: 0.08 }),
+          new THREE.MeshStandardMaterial({ map: TEX.planetEmerald, roughness: 0.65, metalness: 0.08 }),
+          new THREE.MeshStandardMaterial({ map: TEX.planetMars, roughness: 0.88, metalness: 0.04 }),
+          new THREE.MeshStandardMaterial({ map: TEX.planetMoon, roughness: 0.9, metalness: 0.05 })
+        ],
+        asteroid: new THREE.MeshStandardMaterial({ map: TEX.rockDark, roughness: 0.92, metalness: 0.08, flatShading: true }),
+        spaceRock: new THREE.MeshStandardMaterial({ map: TEX.planetMoon, roughness: 0.85, metalness: 0.12 }),
+        meteorite: new THREE.MeshStandardMaterial({
+          map: TEX.rockDark,
+          emissive: new THREE.Color(0xff5500),
+          emissiveMap: TEX.lavaCrack,
+          emissiveIntensity: 2.1,
+          roughness: 0.75,
+          metalness: 0.15,
+          flatShading: true
+        }),
+        crystal: new THREE.MeshStandardMaterial({
+          color: 0x7df9ff,
+          emissive: new THREE.Color(0x00e5ff),
+          emissiveIntensity: 1.4,
+          roughness: 0.12,
+          metalness: 0.45,
+          transparent: true,
+          opacity: 0.92
+        }),
+        crystalRing: new THREE.MeshBasicMaterial({
+          color: 0xb8ffff,
+          transparent: true,
+          opacity: 0.85
+        }),
+        pylonBody: new THREE.MeshStandardMaterial({ color: 0x24304f, roughness: 0.35, metalness: 0.8 }),
+        pylonGlow: new THREE.MeshBasicMaterial({ color: 0xff3d88 }),
+        beamMat: new THREE.MeshBasicMaterial({
+          map: TEX.barrierBeam,
+          transparent: true,
+          opacity: 0.92,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        }),
+        debrisMetal: new THREE.MeshStandardMaterial({ color: 0x9aa8c7, roughness: 0.32, metalness: 0.82 }),
+        debrisSolar: new THREE.MeshStandardMaterial({ color: 0x173b8f, emissive: 0x071a45, roughness: 0.2, metalness: 0.65 }),
+        debrisBeacon: new THREE.MeshBasicMaterial({ color: 0xff4d6d })
+      };
+
+      // =========================================================================
+      // 10. OBSTACLES & COLLECTIBLES SYSTEM
+      // =========================================================================
+      const activeObstacles = [];
+      const activeCrystals = [];
+
+      function createObstaclePlanet(x, y, z, radius) {
+        const grp = new THREE.Group();
+        const matIdx = Math.floor(Math.random() * SHARED_MATS.planets.length);
+        const sphere = new THREE.Mesh(SHARED_GEOS.planetSphere, SHARED_MATS.planets[matIdx]);
+        sphere.scale.setScalar(radius);
+        grp.add(sphere);
+
+        const halo = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: matIdx === 2 ? TEX.glowViolet : TEX.glowCyan,
+            transparent: true,
+            opacity: 0.34,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        halo.scale.set(radius * 2.9, radius * 2.9, 1);
+        grp.add(halo);
+
+        if (matIdx < 4 && Math.random() < 0.48) {
+          const ring = new THREE.Mesh(
+            SHARED_GEOS.planetRing,
+            new THREE.MeshBasicMaterial({
+              map: matIdx === 0 ? TEX.ringGold : TEX.ringCyan,
+              transparent: true,
+              opacity: 0.72,
+              side: THREE.DoubleSide,
+              depthWrite: false
+            })
+          );
+          ring.scale.setScalar(radius);
+          ring.rotation.x = Math.PI * 0.44;
+          ring.rotation.y = (Math.random() - 0.5) * 0.5;
+          grp.add(ring);
+        }
+
+        grp.position.set(x, y, z);
+        scene.add(grp);
+        activeObstacles.push({
+          kind: 'planet',
+          mesh: grp,
+          radius: radius * 0.94,
+          rotX: (Math.random() - 0.5) * 0.25,
+          rotY: 0.35 + Math.random() * 0.45,
+          rotZ: (Math.random() - 0.5) * 0.15,
+          vx: 0,
+          vy: 0,
+          nearMissed: false
+        });
+      }
+
+      function createAsteroid(x, y, z, radius, kind = 'asteroid') {
+        const grp = new THREE.Group();
+        let geo = SHARED_GEOS.asteroidA;
+        let mat = SHARED_MATS.asteroid;
+
+        if (kind === 'meteorite') {
+          geo = SHARED_GEOS.meteorite;
+          mat = SHARED_MATS.meteorite;
+        } else if (kind === 'rock') {
+          geo = SHARED_GEOS.spaceRock;
+          mat = SHARED_MATS.spaceRock;
+        } else if (Math.random() < 0.5) {
+          geo = SHARED_GEOS.asteroidB;
+        }
+
+        const rock = new THREE.Mesh(geo, mat);
+        rock.scale.set(
+          radius * (0.9 + Math.random() * 0.25),
+          radius * (0.85 + Math.random() * 0.28),
+          radius * (0.9 + Math.random() * 0.25)
+        );
+        grp.add(rock);
+
+        if (kind === 'meteorite') {
+          const flameHalo = new THREE.Sprite(
+            new THREE.SpriteMaterial({
+              map: TEX.glowAmber,
+              transparent: true,
+              opacity: 0.75,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false
+            })
+          );
+          flameHalo.scale.set(radius * 3.4, radius * 3.4, 1);
+          grp.add(flameHalo);
+        } else if (kind === 'rock' && Math.random() < 0.6) {
+          // Cluster of floating space rocks
+          const satellite = new THREE.Mesh(SHARED_GEOS.asteroidB, SHARED_MATS.spaceRock);
+          satellite.scale.setScalar(radius * 0.45);
+          satellite.position.set(radius * 1.15, radius * 0.45, 0.2);
+          grp.add(satellite);
+        }
+
+        grp.position.set(x, y, z);
+        scene.add(grp);
+
+        // Meteorites drift slightly laterally for excitement
+        const vx = kind === 'meteorite' ? (Math.random() - 0.5) * 5.2 : 0;
+
+        activeObstacles.push({
+          kind,
+          mesh: grp,
+          radius: radius * 0.88,
+          rotX: (Math.random() - 0.5) * 2.4,
+          rotY: (Math.random() - 0.5) * 2.6,
+          rotZ: (Math.random() - 0.5) * 2.0,
+          vx,
+          vy: 0,
+          bobPhase: Math.random() * Math.PI * 2,
+          baseY: y,
+          nearMissed: false
+        });
+      }
+
+      function createEnergyBarrier(centerX, y, z, width) {
+        const grp = new THREE.Group();
+        const halfW = width * 0.5;
+
+        [-halfW, halfW].forEach((px) => {
+          const pylon = new THREE.Mesh(SHARED_GEOS.pylon, SHARED_MATS.pylonBody);
+          pylon.position.set(px, 0, 0);
+          grp.add(pylon);
+
+          const topCap = new THREE.Mesh(SHARED_GEOS.pylonCap, SHARED_MATS.pylonGlow);
+          topCap.position.set(px, 1.45, 0);
+          grp.add(topCap);
+
+          const botCap = new THREE.Mesh(SHARED_GEOS.pylonCap, SHARED_MATS.pylonGlow);
+          botCap.position.set(px, -1.45, 0);
+          grp.add(botCap);
+        });
+
+        const beam = new THREE.Mesh(SHARED_GEOS.beamPlane, SHARED_MATS.beamMat);
+        beam.scale.set(width, 1.45, 1);
+        grp.add(beam);
+
+        const beam2 = new THREE.Mesh(SHARED_GEOS.beamPlane, SHARED_MATS.beamMat);
+        beam2.scale.set(width, 0.9, 1);
+        beam2.position.z = 0.08;
+        grp.add(beam2);
+
+        grp.position.set(centerX, y, z);
+        scene.add(grp);
+
+        activeObstacles.push({
+          kind: 'barrier',
+          mesh: grp,
+          halfWidth: halfW + 0.25,
+          halfHeight: 1.3,
+          halfDepth: 0.45,
+          beam,
+          nearMissed: false
+        });
+      }
+
+      function createSpaceDebris(x, y, z, scale = 1.0) {
+        const grp = new THREE.Group();
+
+        const hull = new THREE.Mesh(SHARED_GEOS.debrisHull, SHARED_MATS.debrisMetal);
+        hull.rotation.z = Math.PI * 0.35;
+        grp.add(hull);
+
+        const panel = new THREE.Mesh(SHARED_GEOS.debrisPanel, SHARED_MATS.debrisSolar);
+        grp.add(panel);
+
+        const ring = new THREE.Mesh(SHARED_GEOS.debrisRing, SHARED_MATS.debrisMetal);
+        ring.rotation.x = 0.5;
+        grp.add(ring);
+
+        const beacon = new THREE.Mesh(SHARED_GEOS.pylonCap, SHARED_MATS.debrisBeacon);
+        beacon.scale.setScalar(0.5);
+        beacon.position.set(0, 0.9, 0);
+        grp.add(beacon);
+
+        grp.scale.setScalar(scale);
+        grp.position.set(x, y, z);
+        scene.add(grp);
+
+        activeObstacles.push({
+          kind: 'debris',
+          mesh: grp,
+          radius: 1.35 * scale,
+          rotX: (Math.random() - 0.5) * 2.1,
+          rotY: (Math.random() - 0.5) * 1.9,
+          rotZ: (Math.random() - 0.5) * 2.2,
+          vx: 0,
+          vy: 0,
+          nearMissed: false
+        });
+      }
+
+      function createEnergyCrystal(x, y, z) {
+        const grp = new THREE.Group();
+
+        const core = new THREE.Mesh(SHARED_GEOS.crystalCore, SHARED_MATS.crystal);
+        grp.add(core);
+
+        const ring = new THREE.Mesh(SHARED_GEOS.crystalRing, SHARED_MATS.crystalRing);
+        ring.rotation.x = Math.PI * 0.35;
+        grp.add(ring);
+
+        const halo = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: TEX.glowCyan,
+            transparent: true,
+            opacity: 0.72,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        halo.scale.set(2.5, 2.5, 1);
+        grp.add(halo);
+
+        grp.position.set(x, y, z);
+        scene.add(grp);
+
+        activeCrystals.push({
+          mesh: grp,
+          ring,
+          baseY: y,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      function clearAllEntities() {
+        for (const o of activeObstacles) scene.remove(o.mesh);
+        activeObstacles.length = 0;
+        for (const c of activeCrystals) scene.remove(c.mesh);
+        activeCrystals.length = 0;
+      }
+
+      // =========================================================================
+      // 11. PROCEDURAL WAVE & PATTERN SPAWNER (ALWAYS FAIR, PROGRESSIVE)
+      // =========================================================================
+      function spawnWave() {
+        game.waveCounter++;
+        const difficulty = Math.min((game.speed - BASE_SPEED) / (MAX_SPEED - BASE_SPEED), 1);
+
+        // Choose a guaranteed safe corridor center so the player ALWAYS has a clear path
+        const safeGapWidth = game.stormActive ? 4.4 : (5.8 - difficulty * 1.4);
+        const safeX = (Math.random() * 2 - 1) * (LANE_HALF_WIDTH - safeGapWidth * 0.55);
+
+        if (game.stormActive) {
+          // Asteroid Storm: dense, fast asteroids & fiery meteorites around the safe gap
+          const count = 4 + Math.floor(Math.random() * 3);
+          for (let i = 0; i < count; i++) {
+            let x = (Math.random() * 2 - 1) * LANE_HALF_WIDTH;
+            if (Math.abs(x - safeX) < safeGapWidth * 0.55) {
+              x = safeX + (x >= safeX ? 1 : -1) * (safeGapWidth * 0.65 + Math.random() * 2.5);
+            }
+            if (Math.abs(x) <= LANE_HALF_WIDTH + 1.5) {
+              const isMeteor = Math.random() < 0.42;
+              createAsteroid(
+                x,
+                ROBOT_Y_BASE + (Math.random() - 0.5) * 0.8,
+                SPAWN_Z - i * (4 + Math.random() * 5),
+                1.05 + Math.random() * 0.75,
+                isMeteor ? 'meteorite' : 'asteroid'
+              );
+            }
+          }
+          if (Math.random() < 0.65) {
+            createEnergyCrystal(safeX, ROBOT_Y_BASE + 0.15, SPAWN_Z - 6);
+          }
+          return;
+        }
+
+        const roll = Math.random();
+
+        if (roll < 0.22) {
+          // 1) Large Rotating Planet + flanking rocks or crystals
+          const planetR = 2.6 + Math.random() * 1.2;
+          const planetSide = safeX > 0 ? -1 : 1;
+          const px = Math.max(-LANE_HALF_WIDTH + 1.5, Math.min(LANE_HALF_WIDTH - 1.5, safeX + planetSide * (planetR + safeGapWidth * 0.72)));
+          createObstaclePlanet(px, ROBOT_Y_BASE + (Math.random() - 0.5) * 1.1, SPAWN_Z, planetR);
+
+          // Place tempting crystal arc in the safe curve
+          createEnergyCrystal(safeX, ROBOT_Y_BASE + 0.1, SPAWN_Z - 4);
+          if (Math.random() < 0.6) {
+            createEnergyCrystal(safeX, ROBOT_Y_BASE + 0.1, SPAWN_Z - 11);
+          }
+        } else if (roll < 0.44) {
+          // 2) Glowing Energy Barrier(s) leaving clean dodge lane
+          const barrierW = 4.6 + Math.random() * 2.4;
+          let bx = safeX + (safeX > 0 ? -(barrierW * 0.5 + safeGapWidth * 0.55) : (barrierW * 0.5 + safeGapWidth * 0.55));
+          bx = Math.max(-LANE_HALF_WIDTH + 1.2, Math.min(LANE_HALF_WIDTH - 1.2, bx));
+          createEnergyBarrier(bx, ROBOT_Y_BASE, SPAWN_Z, barrierW);
+
+          if (difficulty > 0.35 && Math.random() < 0.55) {
+            const sideRockX = safeX + (safeX > bx ? 3.8 : -3.8);
+            if (Math.abs(sideRockX) <= LANE_HALF_WIDTH) {
+              createAsteroid(sideRockX, ROBOT_Y_BASE, SPAWN_Z - 9, 1.15, 'rock');
+            }
+          }
+          createEnergyCrystal(safeX, ROBOT_Y_BASE + 0.1, SPAWN_Z - 2);
+        } else if (roll < 0.64) {
+          // 3) Space Debris Field + Fiery Meteorite
+          const numDebris = 2 + (difficulty > 0.45 ? 1 : 0);
+          for (let i = 0; i < numDebris; i++) {
+            let dx = (Math.random() * 2 - 1) * LANE_HALF_WIDTH;
+            if (Math.abs(dx - safeX) < safeGapWidth * 0.58) {
+              dx = safeX + (dx >= safeX ? 1 : -1) * (safeGapWidth * 0.65 + 1.4);
+            }
+            if (Math.abs(dx) <= LANE_HALF_WIDTH + 0.6) {
+              createSpaceDebris(dx, ROBOT_Y_BASE + (Math.random() - 0.5) * 0.6, SPAWN_Z - i * 8, 0.85 + Math.random() * 0.35);
+            }
+          }
+          if (Math.random() < 0.65) {
+            createEnergyCrystal(safeX, ROBOT_Y_BASE + 0.1, SPAWN_Z - 5);
+          }
+        } else {
+          // 4) Classic Asteroid & Floating Space Rock Slalom
+          const count = 3 + Math.floor(difficulty * 3);
+          for (let i = 0; i < count; i++) {
+            let ax = -LANE_HALF_WIDTH + (i / Math.max(count - 1, 1)) * (LANE_HALF_WIDTH * 2);
+            ax += (Math.random() - 0.5) * 1.4;
+            if (Math.abs(ax - safeX) < safeGapWidth * 0.52) continue;
+
+            const r = 1.05 + Math.random() * 0.85;
+            const kind = Math.random() < 0.28 ? 'meteorite' : (Math.random() < 0.5 ? 'rock' : 'asteroid');
+            createAsteroid(ax, ROBOT_Y_BASE + (Math.random() - 0.5) * 0.65, SPAWN_Z - (i % 2) * 7, r, kind);
+          }
+          // Crystal reward line
+          for (let k = 0; k < 2; k++) {
+            createEnergyCrystal(safeX, ROBOT_Y_BASE + 0.1, SPAWN_Z - k * 7);
+          }
+        }
+      }
+
+      // =========================================================================
+      // 12. INPUT HANDLING (ULTRA-RESPONSIVE TOUCH DRAG + KEYBOARD)
+      // =========================================================================
+      const input = {
+        left: false,
+        right: false,
+        dragging: false,
+        activePointerId: null,
+        lastPointerX: 0,
+        targetX: 0,
+        useDirectTarget: false
+      };
+
+      // Keyboard Controls
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          input.left = true;
+          input.useDirectTarget = false;
+        } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          input.right = true;
+          input.useDirectTarget = false;
+        } else if (e.code === 'KeyM') {
+          audio.toggleMute();
+        } else if (e.code === 'KeyP' || e.code === 'Escape') {
+          if (game.state === STATE.PLAYING || game.state === STATE.PAUSED) {
+            togglePause();
+          }
+        } else if (e.code === 'KeyR') {
+          if (game.state !== STATE.MENU) restartGame();
+        } else if (e.code === 'Space' || e.code === 'Enter') {
+          if (game.state === STATE.MENU) {
+            startGame();
+          } else if (game.state === STATE.GAMEOVER) {
+            restartGame();
+          } else if (game.state === STATE.PAUSED) {
+            togglePause();
+          }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
+      });
+
+      // Touch & Pointer Drag Controls (instant 1:1 smooth relative drag)
+      canvas.addEventListener('pointerdown', (e) => {
+        audio.init();
+        if (game.state !== STATE.PLAYING) return;
+        input.dragging = true;
+        input.activePointerId = e.pointerId;
+        input.lastPointerX = e.clientX;
+        input.targetX = robotRoot.position.x;
+        input.useDirectTarget = true;
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!input.dragging || e.pointerId !== input.activePointerId) return;
+        if (game.state !== STATE.PLAYING) return;
+        const dx = e.clientX - input.lastPointerX;
+        input.lastPointerX = e.clientX;
+
+        const w = Math.max(window.innerWidth, 280);
+        // Sensitivity scaled nicely for both portrait & landscape
+        const sensitivity = window.innerWidth < 700 ? (LANE_HALF_WIDTH * 2.55) : (LANE_HALF_WIDTH * 2.25);
+        input.targetX = Math.max(-LANE_HALF_WIDTH, Math.min(LANE_HALF_WIDTH, input.targetX + (dx / w) * sensitivity));
+        input.useDirectTarget = true;
+      });
+
+      function endPointerDrag(e) {
+        if (e.pointerId === input.activePointerId) {
+          input.dragging = false;
+          input.activePointerId = null;
+        }
+      }
+
+      canvas.addEventListener('pointerup', endPointerDrag);
+      canvas.addEventListener('pointercancel', endPointerDrag);
+
+      // Strictly prevent accidental browser page scrolling/pinch during touch gameplay
+      document.addEventListener('touchmove', (e) => {
+        if (!e.target.closest('button')) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+
+      // Prevent HUD button clicks from bleeding into canvas
+      document.getElementById('hud-actions').addEventListener('pointerdown', (e) => e.stopPropagation());
+
+      // =========================================================================
+      // 13. GAME FLOW CONTROLS (START, PAUSE, RESTART, GAME OVER)
+      // =========================================================================
+      function syncOverlays() {
+        overlayStart.classList.toggle('visible', game.state === STATE.MENU);
+        overlayPause.classList.toggle('visible', game.state === STATE.PAUSED);
+        overlayGameOver.classList.toggle('visible', game.state === STATE.GAMEOVER);
+
+        const isPaused = game.state === STATE.PAUSED;
+        iconPause.style.display = isPaused ? 'none' : 'block';
+        iconPlay.style.display = isPaused ? 'block' : 'none';
+      }
+
+      function resetRunState() {
+        clearAllEntities();
+        game.score = 0;
+        game.energy = 0;
+        game.multiplier = 1;
+        game.multiplierTimer = 0;
+        game.survivalStreak = 0;
+        game.speed = BASE_SPEED;
+        game.peakSpeedRatio = 1.0;
+        game.runTime = 0;
+        game.crashTimer = 0;
+        game.shakeIntensity = 0;
+        game.stormActive = false;
+        game.stormTimer = 24;
+        game.stormDuration = 0;
+        game.spawnCooldown = 0.25;
+        game.waveCounter = 0;
+
+        robotRoot.position.set(0, ROBOT_Y_BASE + 0.22, ROBOT_Z);
+        robotRoot.rotation.set(0, 0, 0);
+        robotBody.rotation.set(-0.24, 0, 0);
+        robotBody.visible = true;
+        input.targetX = 0;
+        input.useDirectTarget = false;
+        input.dragging = false;
+        robotVelX = 0;
+        stormLight.intensity = 0;
+        flashEl.style.opacity = '0';
+
+        // Reset burst particles
+        for (const p of burstMeta) p.life = 0;
+
+        updateHUD();
+      }
+
+      function startGame() {
+        audio.init();
+        resetRunState();
+        game.state = STATE.PLAYING;
+        syncOverlays();
+        showBanner('WARP ENGAGED — DODGE OBSTACLES', 'cyan', 2000);
+      }
+
+      function restartGame() {
+        audio.init();
+        resetRunState();
+        game.state = STATE.PLAYING;
+        syncOverlays();
+      }
+
+      function togglePause() {
+        if (game.state === STATE.PLAYING) {
+          game.state = STATE.PAUSED;
+          audio.updateEngine(1, 0, false);
+          syncOverlays();
+        } else if (game.state === STATE.PAUSED) {
+          audio.init();
+          game.state = STATE.PLAYING;
+          syncOverlays();
+        }
+      }
+
+      function triggerCollision() {
+        if (game.state !== STATE.PLAYING) return;
+        game.state = STATE.CRASHING;
+        game.crashTimer = 0.95;
+        game.shakeIntensity = 1.15;
+        audio.playCrash();
+        audio.updateEngine(1, 0, false);
+
+        flashEl.style.opacity = '0.95';
+        setTimeout(() => { flashEl.style.opacity = '0'; }, 140);
+
+        // Big 3D spark + plasma explosion
+        spawnBurst(
+          robotRoot.position.x,
+          robotRoot.position.y,
+          robotRoot.position.z - 0.3,
+          95,
+          new THREE.Color(0x4ef6ff),
+          new THREE.Color(0xff6b2b),
+          17
+        );
+      }
+
+      function finishGameOver() {
+        game.state = STATE.GAMEOVER;
+        const finalScore = Math.floor(game.score);
+        let isNewRecord = false;
+        if (finalScore > game.bestScore) {
+          game.bestScore = finalScore;
+          localStorage.setItem(STORAGE_KEY_BEST, String(finalScore));
+          isNewRecord = true;
+        }
+
+        goScoreEl.textContent = finalScore.toLocaleString();
+        goBestEl.textContent = Math.floor(game.bestScore).toLocaleString();
+        goEnergyEl.textContent = game.energy.toLocaleString();
+        goSpeedEl.textContent = game.peakSpeedRatio.toFixed(1) + 'x';
+        newRecordBadge.style.display = isNewRecord ? 'inline-block' : 'none';
+        hudBestEl.textContent = Math.floor(game.bestScore).toLocaleString();
+
+        syncOverlays();
+      }
+
+      btnLaunch.addEventListener('click', startGame);
+      btnSound.addEventListener('click', () => audio.toggleMute());
+      btnPause.addEventListener('click', togglePause);
+      btnRestart.addEventListener('click', restartGame);
+      btnResume.addEventListener('click', togglePause);
+      btnPauseRestart.addEventListener('click', restartGame);
+      btnGameOverRestart.addEventListener('click', restartGame);
+
+      function updateHUD() {
+        hudScoreEl.textContent = Math.floor(game.score).toLocaleString();
+        hudEnergyEl.textContent = game.energy.toLocaleString();
+        const ratio = game.speed / BASE_SPEED;
+        hudSpeedEl.textContent = ratio.toFixed(1) + 'x';
+
+        if (game.multiplier > 1) {
+          multPillEl.textContent = 'x' + game.multiplier;
+          multPillEl.classList.add('active');
+        } else {
+          multPillEl.classList.remove('active');
+        }
+      }
+
+      // =========================================================================
+      // 14. COLLISION DETECTION IN 3D
+      // =========================================================================
+      function checkObstacleCollision(obs, rx, ry, rz) {
+        const op = obs.mesh.position;
+
+        if (obs.kind === 'barrier') {
+          const dx = Math.abs(rx - op.x);
+          const dy = Math.abs(ry - op.y);
+          const dz = Math.abs(rz - op.z);
+          if (dx < obs.halfWidth + ROBOT_HIT_RADIUS &&
+              dy < obs.halfHeight + ROBOT_HIT_RADIUS &&
+              dz < obs.halfDepth + ROBOT_HIT_RADIUS) {
+            return { hit: true, near: false };
+          }
+          if (dx < obs.halfWidth + ROBOT_HIT_RADIUS + 0.9 && dz < 1.2) {
+            return { hit: false, near: true };
+          }
+          return { hit: false, near: false };
+        }
+
+        const dx = rx - op.x;
+        const dy = ry - op.y;
+        const dz = rz - op.z;
+        const distSq = dx * dx + dy * dy + dz * dz;
+        const hitDist = obs.radius + ROBOT_HIT_RADIUS;
+        if (distSq < hitDist * hitDist) {
+          return { hit: true, near: false };
+        }
+        const nearDist = hitDist + 0.95;
+        if (distSq < nearDist * nearDist) {
+          return { hit: false, near: true };
+        }
+        return { hit: false, near: false };
+      }
+
+      // =========================================================================
+      // 15. MAIN FRAME-RATE-INDEPENDENT GAME LOOP
+      // =========================================================================
+      let lastTime = performance.now();
+      let robotVelX = 0;
+      let trailEmitAcc = 0;
+      let blinkTimer = 3.2;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const rawDt = (now - lastTime) / 1000;
+        lastTime = now;
+        const dt = Math.min(rawDt, 0.05); // clamp dt on tab switch
+
+        if (game.state === STATE.PAUSED) {
+          renderer.render(scene, camera);
+          return;
+        }
+
+        game.elapsed += dt;
+        const speedRatio = game.speed / BASE_SPEED;
+        const activeSpeed = game.state === STATE.PLAYING
+          ? game.speed
+          : game.state === STATE.MENU
+            ? 28
+            : game.state === STATE.CRASHING
+              ? 12
+              : 8;
+
+        // 1) Animate Deep Space Environment (Starfield, Warp Streaks, Nebulae, Galaxies, Scenic Planets)
+        starField.rotation.z += dt * 0.012;
+        for (const g of galaxies) {
+          g.rotation.z += dt * 0.035;
+        }
+
+        // Update Warp Star Streaks
+        const warpAttr = warpGeo.attributes.position;
+        const streakLen = 1.4 + (activeSpeed / BASE_SPEED) * 4.8;
+        for (let i = 0; i < WARP_COUNT; i++) {
+          const w = warpData[i];
+          w.z += activeSpeed * w.speedMult * dt * 1.45;
+          if (w.z > 24) {
+            w.z = -250 - Math.random() * 40;
+            w.x = (Math.random() - 0.5) * 140;
+            w.y = (Math.random() - 0.5) * 95 + 4;
+            if (Math.abs(w.x) < 6 && Math.abs(w.y - 2) < 5) {
+              w.x += w.x >= 0 ? 7 : -7;
+            }
+          }
+          warpPositions[i * 6] = w.x;
+          warpPositions[i * 6 + 1] = w.y;
+          warpPositions[i * 6 + 2] = w.z;
+          warpPositions[i * 6 + 3] = w.x;
+          warpPositions[i * 6 + 4] = w.y;
+          warpPositions[i * 6 + 5] = w.z - streakLen * w.speedMult;
+        }
+        warpAttr.needsUpdate = true;
+
+        // Drift Nebula Clouds forward slowly
+        for (const neb of nebulaSprites) {
+          neb.sprite.position.z += activeSpeed * neb.speedMult * dt;
+          if (neb.sprite.position.z > 40) {
+            neb.sprite.position.z = -300 - Math.random() * 60;
+          }
+        }
+
+        // Rotate & move Scenic Background Planets
+        for (const sp of scenicPlanets) {
+          sp.sphere.rotation.y += sp.rotSpeed * dt;
+          sp.group.position.z += activeSpeed * sp.speedMult * dt;
+          if (sp.group.position.z > 65) {
+            sp.group.position.z = -310 - Math.random() * 90;
+            const side = sp.group.position.x >= 0 ? 1 : -1;
+            sp.group.position.x = side * (36 + Math.random() * 26);
+          }
+        }
+
+        // 2) Robot Movement, Banking & Cute Flight Animations
+        if (game.state === STATE.PLAYING) {
+          game.runTime += dt;
+          // Progressive speed ramp
+          game.speed = Math.min(MAX_SPEED, BASE_SPEED + Math.sqrt(game.score) * 0.62 + game.runTime * 0.35);
+          if (speedRatio > game.peakSpeedRatio) game.peakSpeedRatio = speedRatio;
+
+          // Survival score + multiplier progression
+          game.score += (activeSpeed * 0.45 * game.multiplier) * dt;
+          game.survivalStreak += dt;
+
+          if (game.multiplierTimer > 0) {
+            game.multiplierTimer -= dt;
+            if (game.multiplierTimer <= 0 && game.multiplier > 1) {
+              game.multiplier = Math.max(1, game.multiplier - 1);
+              if (game.multiplier > 1) game.multiplierTimer = 7.5;
+            }
+          } else if (game.survivalStreak > 16 && game.multiplier < 3) {
+            game.multiplier = Math.min(5, game.multiplier + 1);
+            game.survivalStreak = 0;
+            game.multiplierTimer = 10;
+            showBanner(`SURVIVAL BONUS — x${game.multiplier} MULTIPLIER!`, 'cyan', 1800);
+          }
+
+          // Asteroid Storm Scheduler
+          if (!game.stormActive) {
+            game.stormTimer -= dt;
+            if (game.stormTimer <= 0) {
+              game.stormActive = true;
+              game.stormDuration = 9.5;
+              audio.playStormAlert();
+              showBanner('WARNING: ASTEROID STORM INCOMING', 'storm', 2600);
+            }
+          } else {
+            game.stormDuration -= dt;
+            stormLight.intensity = THREE.MathUtils.lerp(stormLight.intensity, 1.35, dt * 3);
+            if (game.stormDuration <= 0) {
+              game.stormActive = false;
+              game.stormTimer = 26 + Math.random() * 8;
+              game.score += 200 * game.multiplier;
+              showBanner(`STORM CLEARED +${200 * game.multiplier} PTS`, 'cyan', 2000);
+            }
+          }
+          if (!game.stormActive) {
+            stormLight.intensity = THREE.MathUtils.lerp(stormLight.intensity, 0, dt * 3);
+          }
+
+          // Horizontal steering (Touch Drag or Keyboard)
+          const prevX = robotRoot.position.x;
+          if (input.useDirectTarget) {
+            const followFactor = 1 - Math.exp(-26 * dt);
+            robotRoot.position.x = THREE.MathUtils.lerp(robotRoot.position.x, input.targetX, followFactor);
+            robotVelX = (robotRoot.position.x - prevX) / Math.max(dt, 0.001);
+          } else {
+            const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+            const maxLateralSpeed = 21 + (speedRatio - 1) * 4.5;
+            const targetVel = dir * maxLateralSpeed;
+            const accel = dir !== 0 ? 18 : 16;
+            robotVelX = THREE.MathUtils.lerp(robotVelX, targetVel, 1 - Math.exp(-accel * dt));
+            robotRoot.position.x = Math.max(-LANE_HALF_WIDTH, Math.min(LANE_HALF_WIDTH, robotRoot.position.x + robotVelX * dt));
+            if ((robotRoot.position.x <= -LANE_HALF_WIDTH && robotVelX < 0) ||
+                (robotRoot.position.x >= LANE_HALF_WIDTH && robotVelX > 0)) {
+              robotVelX *= 0.2;
+            }
+            input.targetX = robotRoot.position.x;
+          }
+
+          // Floating hover & natural banking tilt into turns
+          robotRoot.position.y = (ROBOT_Y_BASE + 0.22) + Math.sin(game.elapsed * 4.4) * 0.13;
+          const targetRoll = THREE.MathUtils.clamp(-robotVelX * 0.028, -0.54, 0.54);
+          const targetYaw = THREE.MathUtils.clamp(-robotVelX * 0.014, -0.26, 0.26);
+          robotBody.rotation.z = THREE.MathUtils.lerp(robotBody.rotation.z, targetRoll, 1 - Math.exp(-14 * dt));
+          robotBody.rotation.y = THREE.MathUtils.lerp(robotBody.rotation.y, targetYaw, 1 - Math.exp(-14 * dt));
+          robotBody.rotation.x = THREE.MathUtils.lerp(robotBody.rotation.x, -0.24 + Math.sin(game.elapsed * 3.1) * 0.035, 1 - Math.exp(-10 * dt));
+          headGroup.rotation.y = THREE.MathUtils.lerp(headGroup.rotation.y, targetYaw * 1.1, 1 - Math.exp(-10 * dt));
+          hoverDiscGroup.position.y = -0.84 + Math.sin(game.elapsed * 6.5) * 0.03;
+
+          audio.updateEngine(speedRatio, robotVelX, true);
+          updateHUD();
+
+          // Obstacle Spawner
+          game.spawnCooldown -= dt;
+          if (game.spawnCooldown <= 0) {
+            spawnWave();
+            const intervalBase = game.stormActive ? 0.58 : 1.08;
+            const interval = Math.max(0.38, intervalBase - (speedRatio - 1) * 0.24);
+            game.spawnCooldown = interval * (0.85 + Math.random() * 0.3);
+          }
+        } else if (game.state === STATE.MENU) {
+          // Showcase hover & gentle turntable rotation on start screen so all sides are visible
+          robotRoot.position.x = Math.sin(game.elapsed * 0.75) * 2.2;
+          robotRoot.position.y = (ROBOT_Y_BASE + 0.22) + Math.sin(game.elapsed * 3.4) * 0.14;
+          robotBody.rotation.z = -Math.cos(game.elapsed * 0.75) * 0.14;
+          robotBody.rotation.x = -0.14;
+          robotBody.rotation.y = game.elapsed * 0.65;
+          hoverDiscGroup.position.y = -0.84 + Math.sin(game.elapsed * 5.8) * 0.03;
+          audio.updateEngine(1, 0, false);
+        } else if (game.state === STATE.CRASHING) {
+          game.crashTimer -= dt;
+          robotBody.rotation.z += dt * 11;
+          robotBody.rotation.x += dt * 7;
+          robotRoot.position.y += dt * 1.8;
+          robotRoot.position.z += dt * 3.2;
+          if (game.crashTimer <= 0) {
+            finishGameOver();
+          }
+        }
+
+        // Cute periodic eye blink on visor screen
+        blinkTimer -= dt;
+        if (blinkTimer <= 0) {
+          const isBlinking = blinkTimer > -0.11;
+          const nextMap = isBlinking ? faceTexBlink : faceTexOpen;
+          if (faceMat.map !== nextMap) {
+            faceMat.map = nextMap;
+            faceMat.needsUpdate = true;
+          }
+          if (blinkTimer <= -0.12) blinkTimer = 2.6 + Math.random() * 3.5;
+        }
+
+        // Rocket Propulsion Flicker & Energy Particle Trail
+        const showThrusters = game.state !== STATE.CRASHING && game.state !== STATE.GAMEOVER;
+        thrusterLight.intensity = showThrusters ? (1.1 + Math.sin(game.elapsed * 42) * 0.25 + (speedRatio - 1) * 0.45) : 0;
+
+        for (const tf of thrusterFlames) {
+          tf.inner.visible = showThrusters;
+          tf.outer.visible = showThrusters;
+          tf.glowSprite.visible = showThrusters;
+          if (showThrusters) {
+            const flicker = 0.84 + Math.random() * 0.36 + (speedRatio - 1) * 0.18;
+            tf.inner.scale.set(tf.baseScale, tf.baseScale * flicker, tf.baseScale);
+            tf.outer.scale.set(tf.baseScale * (0.92 + Math.random() * 0.18), tf.baseScale * flicker * 1.12, tf.baseScale);
+          }
+        }
+
+        if (showThrusters) {
+          trailEmitAcc += dt * (46 + speedRatio * 22);
+          while (trailEmitAcc >= 1) {
+            trailEmitAcc -= 1;
+            const bankOffset = Math.sin(robotBody.rotation.z) * 0.15;
+            emitTrailParticle(robotRoot.position.x - 0.18, robotRoot.position.y - 0.72 - bankOffset, robotRoot.position.z + 0.42, 0.24);
+            emitTrailParticle(robotRoot.position.x + 0.18, robotRoot.position.y - 0.72 + bankOffset, robotRoot.position.z + 0.42, 0.24);
+          }
+        }
+
+        // Update Energy Trail Particles
+        const tAttr = trailGeo.attributes.position;
+        const tcAttr = trailGeo.attributes.color;
+        for (let i = 0; i < TRAIL_PARTICLES; i++) {
+          const p = trailMeta[i];
+          if (p.life > 0) {
+            p.life -= dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.z += activeSpeed * dt * 0.85;
+            const alpha = Math.max(0, p.life / p.maxLife);
+            trailPos[i * 3] = p.x;
+            trailPos[i * 3 + 1] = p.y;
+            trailPos[i * 3 + 2] = p.z;
+            trailCol[i * 3] = 0.22 * alpha;
+            trailCol[i * 3 + 1] = 0.88 * alpha;
+            trailCol[i * 3 + 2] = 1.0 * alpha;
+          } else {
+            trailPos[i * 3 + 1] = -200;
+          }
+        }
+        tAttr.needsUpdate = true;
+        tcAttr.needsUpdate = true;
+
+        // Update Burst / Explosion Particles
+        const bAttr = burstGeo.attributes.position;
+        const bcAttr = burstGeo.attributes.color;
+        for (let i = 0; i < BURST_COUNT; i++) {
+          const p = burstMeta[i];
+          if (p.life > 0) {
+            p.life -= dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.z += (p.vz + activeSpeed * 0.25) * dt;
+            p.vx *= 0.96;
+            p.vy *= 0.96;
+            const alpha = Math.max(0, p.life / p.maxLife);
+            burstPos[i * 3] = p.x;
+            burstPos[i * 3 + 1] = p.y;
+            burstPos[i * 3 + 2] = p.z;
+            burstCol[i * 3] = p.r * alpha;
+            burstCol[i * 3 + 1] = p.g * alpha;
+            burstCol[i * 3 + 2] = p.b * alpha;
+          } else {
+            burstPos[i * 3 + 1] = -200;
+          }
+        }
+        bAttr.needsUpdate = true;
+        bcAttr.needsUpdate = true;
+
+        // 3) Update Obstacles & 3D Collisions
+        if (TEX.barrierBeam) {
+          TEX.barrierBeam.offset.x -= dt * 1.4;
+        }
+
+        for (let i = activeObstacles.length - 1; i >= 0; i--) {
+          const o = activeObstacles[i];
+          o.mesh.position.z += activeSpeed * dt;
+
+          if (o.kind === 'barrier') {
+            o.beam.material.opacity = 0.78 + Math.sin(game.elapsed * 18) * 0.16;
+          } else {
+            o.mesh.rotation.x += o.rotX * dt;
+            o.mesh.rotation.y += o.rotY * dt;
+            o.mesh.rotation.z += o.rotZ * dt;
+            if (o.vx) {
+              o.mesh.position.x += o.vx * dt;
+              if (Math.abs(o.mesh.position.x) > LANE_HALF_WIDTH + 1) o.vx *= -1;
+            }
+            if (o.bobPhase !== undefined) {
+              o.mesh.position.y = o.baseY + Math.sin(game.elapsed * 2.5 + o.bobPhase) * 0.22;
+            }
+          }
+
+          if (game.state === STATE.PLAYING && Math.abs(o.mesh.position.z - ROBOT_Z) < 4.5) {
+            const res = checkObstacleCollision(o, robotRoot.position.x, robotRoot.position.y, robotRoot.position.z);
+            if (res.hit) {
+              triggerCollision();
+            } else if (res.near && !o.nearMissed) {
+              o.nearMissed = true;
+              game.score += 35 * game.multiplier;
+              game.shakeIntensity = Math.max(game.shakeIntensity, 0.18);
+              audio.playNearMiss();
+              spawnBurst(
+                robotRoot.position.x,
+                robotRoot.position.y,
+                robotRoot.position.z,
+                10,
+                new THREE.Color(0xffffff),
+                new THREE.Color(0x38f2ff),
+                7
+              );
+            }
+          }
+
+          if (o.mesh.position.z > DESPAWN_Z) {
+            scene.remove(o.mesh);
+            activeObstacles.splice(i, 1);
+          }
+        }
+
+        // 4) Update Bonus Energy Crystals & Collection
+        for (let i = activeCrystals.length - 1; i >= 0; i--) {
+          const c = activeCrystals[i];
+          c.mesh.position.z += activeSpeed * dt;
+          c.mesh.position.y = c.baseY + Math.sin(game.elapsed * 4.5 + c.phase) * 0.22;
+          c.mesh.rotation.y += dt * 3.2;
+          c.ring.rotation.z += dt * 4.2;
+
+          if (game.state === STATE.PLAYING) {
+            const dx = robotRoot.position.x - c.mesh.position.x;
+            const dy = robotRoot.position.y - c.mesh.position.y;
+            const dz = robotRoot.position.z - c.mesh.position.z;
+            if (dx * dx + dy * dy + dz * dz < 2.25) {
+              game.energy += 1;
+              if (game.energy % 4 === 0 && game.multiplier < 5) {
+                game.multiplier++;
+                showBanner(`ENERGY SURGE — x${game.multiplier} MULTIPLIER!`, 'cyan', 1600);
+              }
+              game.multiplierTimer = 9.0;
+              game.score += 50 * game.multiplier;
+              audio.playCollect(game.multiplier);
+              spawnBurst(
+                c.mesh.position.x,
+                c.mesh.position.y,
+                c.mesh.position.z,
+                22,
+                new THREE.Color(0xb8ffff),
+                new THREE.Color(0x00e5ff),
+                9
+              );
+              scene.remove(c.mesh);
+              activeCrystals.splice(i, 1);
+              continue;
+            }
+          }
+
+          if (c.mesh.position.z > DESPAWN_Z) {
+            scene.remove(c.mesh);
+            activeCrystals.splice(i, 1);
+          }
+        }
+
+        // 5) Smooth Camera Follow, Speed FOV Warp & Impact Shake
+        const targetCamX = robotRoot.position.x * 0.62;
+        const targetCamY = baseCamY + (robotRoot.position.y - ROBOT_Y_BASE) * 0.45;
+        camera.position.x = THREE.MathUtils.lerp(camera.position.x, targetCamX, 1 - Math.exp(-10 * dt));
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetCamY, 1 - Math.exp(-8 * dt));
+        camera.position.z = baseCamZ;
+
+        if (game.shakeIntensity > 0.005) {
+          camera.position.x += (Math.random() - 0.5) * game.shakeIntensity;
+          camera.position.y += (Math.random() - 0.5) * game.shakeIntensity;
+          game.shakeIntensity = Math.max(0, game.shakeIntensity - dt * 2.4);
+        }
+
+        const targetFov = baseFov + Math.min((speedRatio - 1) * 7.5, 13);
+        if (Math.abs(camera.fov - targetFov) > 0.05) {
+          camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-5 * dt));
+          camera.updateProjectionMatrix();
+        }
+
+        camera.lookAt(robotRoot.position.x * 0.34, ROBOT_Y_BASE + 0.35, -24);
+        camera.rotation.z = THREE.MathUtils.lerp(camera.rotation.z, robotBody.rotation.z * 0.14, 1 - Math.exp(-8 * dt));
+
+        // Subtle speed edge glow
+        if (game.state === STATE.PLAYING && speedRatio > 1.35) {
+          const intensity = Math.min((speedRatio - 1.35) * 0.25, 0.38);
+          vignetteEl.style.boxShadow = `inset 0 0 90px rgba(45, 180, 255, ${intensity.toFixed(2)})`;
+        } else if (game.stormActive && game.state === STATE.PLAYING) {
+          vignetteEl.style.boxShadow = 'inset 0 0 90px rgba(255, 60, 100, 0.28)';
+        } else {
+          vignetteEl.style.boxShadow = 'none';
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
